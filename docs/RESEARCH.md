@@ -291,3 +291,149 @@ are always reported separately and open lots are always in equity at market valu
    slippage. The effect is "robust" only if its sign is the same in both periods and under the
    sensitivity runs: target 1.6 % and 2.4 % (80 / 120 %), spacing 2/4/6 % and 4/8/12 %, and for H4-B age
    thresholds 12/36 h and 48/144 h. Sensitivity runs are reported, never used to pick parameters.
+
+## 12. Results H4 — [BACKTEST] run 2026-12-03 (after §11 was committed in `aae57b7`)
+
+Hourly closes, fills at the next open ± 3 bps, 10 bps taker fee per side, 10,000 USDT, identical for both
+variants. Ending equity = 10,000 + realized + unrealized + dust (verified to the cent in every run).
+
+| Period | Variant | Ending | Net P&L | Realized | Unrealized | Dust | Max DD | Fees | Closed / open lots | Avg (median) hold, closed | Oldest open | Peak / avg deployed | Exp-matched BTC |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dev | H4-A | 10,726.14 | +726.14 (+7.3 %) | +977.37 | −265.34 | +14.11 | 19.3 % | 80.00 | 38 / 3 | 63.2 d (2.1 d) | 108.3 d | 3,000 / 2,797 | +12.4 % @ 20 % |
+| dev | H4-B | 10,969.27 | +969.27 (+9.7 %) | +1,066.37 | −125.78 | +28.67 | 19.0 % | 160.11 | 78 / 3 | 29.8 d (47 h) | 18.2 d | 3,000 / 2,585 | +11.5 % @ 18 % |
+| val | H4-A | 11,232.55 | +1,232.55 (+12.3 %) | +1,221.00 | −12.96 | +24.51 | 7.0 % | 100.23 | 49 / 1 | 15.0 d (3.0 d) | 38.5 d | 2,999 / 2,123 | +12.8 % @ 19 % |
+| val | H4-B | 11,255.85 | +1,255.85 (+12.6 %) | +1,204.41 | 0.00 | +51.43 | 6.8 % | 173.22 | 86 / 0 | 7.0 d (36 h) | — | 3,000 / 1,644 | +10.1 % @ 15 % |
+| dev / val | BTC buy & hold (full 10,000, no costs) | 13,454 / 17,026 | +34.5 % / +70.3 % | | | | 67.4 % / 30.9 % | 0 | | | | | |
+
+H4-B exits by target: dev 23 at 2 %, 23 at 1 %, 32 at break-even; val 29 / 29 / 28. Dust = sub-0.00001 BTC
+remainders after each sale (Binance step size); real BTC, kept in equity, reported separately.
+
+**H4-B − H4-A** (USDT, 3 bps → 6 bps slippage → sensitivity runs; stored as `stress` / `sensitivity`):
+
+| | dev | validation |
+|---|---|---|
+| Pre-registered | **+243.13** | **+23.30** |
+| 2× slippage | +130.69 | −0.05 |
+| target 1.6 % / 2.4 % | +7.37 / +158.86 | +66.81 / +45.84 |
+| spacing 2 % / 4 % | +250.19 / −105.40 | −33.60 / −271.28 |
+| aging 12 h/36 h, 48 h/144 h | +203.22 / +212.54 | −138.47 / −40.57 |
+| H4-B avg hold < H4-A? | yes in all 7 rows | yes in all 7 rows |
+
+**backtest-expert evaluator** (dev+val combined, closed lots as trades; `docs/evaluations/h4*`): both
+`VALIDATION_REQUIRED` (only 3.5 years < 5), score 75 (A) / 74 (B; flags 9 parameters). Caveat the evaluator
+cannot see: on the combined run H4-A's closed lots won **100 %** (79/79, profit factor "no losses") and
+H4-B's 95.6 %, because no lot is ever sold at a loss except at break-even — the losses sit in unsold lots
+(max drawdown 19 %, unrealized −265 USDT at the end of dev for H4-A). The closed-lot win rate is not
+evidence of edge.
+
+### Answers to the §11 questions
+
+1. **Did buying dips beat the benchmarks? Cash yes, BTC no.** Both variants made money in both periods
+   (+7–13 %), so they beat cash. Neither beat holding the same average BTC share (15–20 %) in both
+   periods: H4-A trailed it by 5.2 and 0.5 points, H4-B trailed by 1.8 in dev and led by 2.5 in validation.
+   The benchmark pays no fees (H4 paid 0.8–1.7 % of capital), but H4-A still trails before costs. Against
+   buy-and-hold of the whole account (+34.5 % / +70.3 %) the ladder is far behind: it keeps ~80 % in cash.
+2. **Did lowering older lots' targets release capital sooner? Yes, clearly and robustly.** Average holding
+   time of closed lots fell by about half (dev 63 → 30 days, validation 15 → 7 days), H4-B completed twice as
+   many lot cycles (78 vs 38, 86 vs 49), its oldest stuck lot at the end of dev was 18 days old instead of
+   108, and average capital tied up fell (2,797 → 2,585; 2,123 → 1,644 USDT). This held in every stress
+   and sensitivity run. Over a third of H4-B's exits were at break-even.
+3. **How much total return did that add or cost? A little, and not reliably.** +243 USDT (+2.4 points)
+   in dev and +23 USDT (+0.2 points) in validation. Half the dev gain came from smaller unrealized losses
+   on the lots still open at the end, not from extra realized profit; in validation H4-B realized *less*
+   (−17 USDT) despite 37 more exits, and paid 73 USDT more in fees. At 2× slippage the validation gain is
+   zero, and the sign flips under several pre-registered sensitivity runs (4 % spacing, both alternative
+   aging schedules in validation). Verdict: H4-B frees capital faster, but the freed capital mostly
+   recycled into more break-even round trips; the return improvement is not robust.
+
+The holdout (2025-07 → 2026-11) was not run. Both variants run forward as PAPER portfolios (`testing`).
+
+## 13. Pre-registration F — BTCUSDT USDⓈ-M perpetual, 90 USDT accounts — [PRE-REGISTERED] 2026-12-03, before any futures backtest
+
+**Scope.** All execution is simulated (PAPER). No credentials, no real orders. Only dev (2022-01-01 → 2024-07-01)
+and validation (2024-07-01 → 2025-07-01) are run; the holdout stays reserved. The five original hourly
+breakout portfolios are archived (no new orders; all history kept). At archive time all five were flat:
+0 BTC, 10,000 USDT, 0 fills.
+
+### 13.1 Contract rules and cost model
+
+Read from Binance's public `GET /fapi/v1/exchangeInfo` and `GET /fapi/v1/premiumIndex` on 2026-12-03 at 14:28 UTC;
+mark price 52,879.50 at 14:28:41 UTC. The rules are also stored in `futures_rule_snapshots` on every refresh.
+
+| Rule | Value | Source |
+|---|---|---|
+| Quantity step / min qty (LOT_SIZE, MARKET_LOT_SIZE) | 0.001 BTC | exchangeInfo |
+| Minimum notional (MIN_NOTIONAL) | 50 USDT | exchangeInfo |
+| Tick size | 0.10 | exchangeInfo |
+| Maintenance margin rate used | **2.5 %** | exchangeInfo `maintMarginPercent` (legacy field). **Assumption:** the tier-1 bracket (`/fapi/v1/leverageBracket`) needs an API key, so it was not read. The commonly published tier-1 rate is lower (≈0.4 %), so 2.5 % puts liquidation closer: the conservative choice. |
+| Liquidation | isolated margin, one-way; on liquidation the whole remaining isolated margin is lost | conservative simplification of Binance's clearance fee (`liquidationFee` 1.25 %) |
+| Taker fee | **0.05 %** of notional per side | **Assumption:** Binance's fee FAQ (updated 2026-05-01) gives 0.02 % maker / 0.05 % taker for a regular user as an example; the live fee table did not render. All simulated orders are market (taker) orders. |
+| Slippage | 3 bps adverse vs the fill reference; stress 6 bps | same as the spot research |
+| Funding | each actual settlement from `/fapi/v1/fundingRate`, applied to positions open at that timestamp: `−side × qty × mark × rate` (long pays when the rate is positive). Mark = the published settlement mark; where it is empty (2,739 of 6,128 rows, mostly older ones) the mark-price kline open of that hour is used. Funding is credited to or debited from the isolated margin. | public history |
+
+**Historical rules (assumption, labelled):** the backtest applies today's step (0.001), minimum notional (50),
+fee and maintenance rate to every past hour. Binance changed some of these over time (the minimum notional was
+lower in 2022). No public archive of past values was read, so earlier periods may look *harder* to trade than they were.
+
+**Prices.** Signals use perpetual (contract) hourly closes; fills use the next perpetual hourly open ± slippage at
+open + 31 s (the live decision latency); unrealized P&L and liquidation use the mark price. Funding at hh:00:00
+therefore applies to a position closed by a fill at hh:00:31 but not to one opened by it. The rule is deterministic, so no ambiguity.
+
+**Liquidation check (data resolution).** Only hourly mark candles exist. A position is liquidated in an hour if the
+adverse extreme of that hour's *mark* candle (low for longs, high for shorts) reaches the liquidation price, even
+if a later close would have recovered. This is conservative, and it is checked before the hour's close is used for any decision.
+
+**Sizing, with no rounding up and no extra leverage.** Isolated leverage setting = the exposure cap (1 or 2).
+The intended notional is `cap × equity`. The quantity is the largest multiple of 0.001 whose notional ≤ `cap × equity` and whose
+margin plus opening fee (`notional/leverage + 0.05 % × notional`) ≤ free collateral. If that quantity is 0, or its notional is below
+50 USDT, the order is **SKIPPED** and recorded with the reason and the numbers. It is never rounded up, and leverage is never raised.
+A skipped entry is re-tried at the strategy's next decision time while the signal persists. Each re-try is a separate skip record.
+
+**Accounts.** Each variant runs in its own independent 90 USDT account with the same dates, costs and cap.
+
+### 13.2 Two hypotheses
+
+**F1 — multi-day trend, both directions (`fut_tsmom30`).**
+- *Behaviour targeted:* BTC trends persist for weeks, from slow diffusion of information and herding in leveraged flows. A short leg should earn in sustained down-trends what a long-only version sits out.
+- *Decision:* once a day, at the close of the 23:00 UTC hourly bar. `r30` = perp close / perp close 720 hours earlier − 1.
+- *Target:* long if `r30 > 0`. Long/short version: short if `r30 < 0`. Long/flat version: flat if `r30 < 0`.
+- *Exit:* only when the target changes. A long/short flip is two orders: close, then open. There is no stop.
+
+**F2 — crowded-premium reversal (`fut_premrev`).**
+- *Behaviour targeted:* a perpetual trading at an extreme premium to spot means crowded leveraged longs paying high funding. Once short-term momentum fades they unwind and the price falls. The mirror case: an extreme discount, then an up-turn.
+- *Decision:* every hour at the close.
+- *Inputs:*
+  - `P24` = mean of the last 24 hourly premium-index closes.
+  - `hi`, `lo` = 95th and 5th percentiles of `P24` over the previous 2,160 hours (90 days), excluding the current hour.
+  - `SMA24` = mean of the last 24 perp closes.
+- *Entries:*
+  - Short when `P24 > hi` and close < `SMA24`.
+  - Long when `P24 < lo` and close > `SMA24`.
+  - The long/flat version takes only the long entries.
+- *Exit:* a fixed 72 hours after the entry fill (closed at the first open at least 72 h later). Signals while a position is open are ignored. There is no stop.
+
+### 13.3 Runs (complete list; nothing else is run)
+
+- **Primary grid:** 2 strategies × {long/flat, long/short} × cap {1×, 2×} × {dev, validation}, at 3 bps slippage. That is 16 runs.
+- **Stress:** the same 16 runs at 6 bps slippage.
+- **Sensitivity:** one alternative for each strategy's main parameter, long/short and long/flat at 1×:
+  - F1 look-back of 20 days and 60 days;
+  - F2 percentiles 90/10 and 97.5/2.5.
+- **Benchmarks:**
+  - 90 USDT held as cash.
+  - 90 USDT of spot BTC bought at the first hour of the period (10 bps spot taker fee + 3 bps, step 0.00001, spot minimum 5 USDT) and marked at each spot close. The benchmark therefore pays costs too (one buy).
+
+### 13.4 Pass / reject criteria (fixed now)
+
+- **Feasible:** at least one executed entry in the period. **Not evaluable:** fewer than 10 closed round trips in a period, or fewer than 30 over dev + validation (the backtest-expert gate). A scenario with zero executed trades is labelled "no feasible trades".
+- **A variant is rejected** if any of these hold:
+  - net P&L after fees and funding ≤ 0 in dev or in validation;
+  - its maximum drawdown is ≥ 50 % of starting capital;
+  - it is liquidated even once at 1×.
+  It is still reported, but marked "rejected".
+- **Shorts help** for a strategy at a given cap only if all of these hold:
+  - (long/short − long/flat) > 0 USDT in **both** periods;
+  - the short side's total P&L (price P&L − fees + funding) over dev + validation is > 0;
+  - both still hold at 6 bps slippage.
+  Otherwise, shorts did not help.
+- **Feasibility answer per cap:** the share of attempted entries that were skipped, and the number of executed entries per period.
