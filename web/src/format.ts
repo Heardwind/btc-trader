@@ -1,0 +1,52 @@
+export const DASH = '—';
+
+export const usd = (n: number | null | undefined, d = 2) =>
+  n === null || n === undefined || !Number.isFinite(n) ? DASH : n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+export const signedUsd = (n: number | null | undefined, d = 2) => (n === null || n === undefined ? DASH : `${n >= 0 ? '+' : '−'}${usd(Math.abs(n), d)}`);
+
+export const pct = (n: number | null | undefined, d = 2, signed = false) =>
+  n === null || n === undefined || !Number.isFinite(n) ? DASH : `${signed ? (n >= 0 ? '+' : '−') : ''}${(Math.abs(signed ? n : n) * 100).toFixed(d)}%`;
+
+export const btc = (n: number | null | undefined) => (n === null || n === undefined ? DASH : n.toFixed(5));
+
+export const time = (t: string | number | null | undefined) => {
+  if (t === null || t === undefined) return DASH;
+  const d = new Date(t);
+  return `${d.toISOString().slice(5, 10)} ${d.toISOString().slice(11, 16)} UTC`;
+};
+
+export const ago = (ms: number | null | undefined) => {
+  if (ms === null || ms === undefined) return 'never';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  return `${(s / 3600).toFixed(1)}h ago`;
+};
+
+export const countdown = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+};
+
+/** Fixed categorical order (validated: dark surface #191919, all checks pass for 5 slots). Color follows portfolio id. */
+export const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+export const seriesColor = (portfolioId: number) => SERIES[(portfolioId - 1) % SERIES.length];
+
+export const ACTION_META: Record<string, { label: string; icon: string; cls: string }> = {
+  BUY: { label: 'Buy', icon: '▲', cls: 'a-buy' },
+  SELL: { label: 'Sell', icon: '▼', cls: 'a-sell' },
+  HOLD: { label: 'Hold', icon: '■', cls: 'a-neutral' },
+  STAY_CASH: { label: 'Stay in cash', icon: '○', cls: 'a-neutral' },
+  SKIP: { label: 'Skipped signal', icon: '↷', cls: 'a-skip' },
+  BLOCKED: { label: 'Blocked', icon: '⛔', cls: 'a-blocked' },
+  MISSED: { label: 'Missed (offline)', icon: '⌀', cls: 'a-blocked' },
+};
+
+export function fmtCondValue(v: number | null, unit?: string) {
+  if (v === null || v === undefined) return DASH;
+  if (unit === 'ratio') return `${(v * 100).toFixed(1)}%`;
+  if (unit === 'x') return `${v.toFixed(2)}×`;
+  if (unit === 'bps') return `${v.toFixed(2)} bps`;
+  return usd(v, 0);
+}

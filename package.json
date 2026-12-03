@@ -1,0 +1,15 @@
+{
+  "name": "btc-trader",
+  "private": true,
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "migrate": "pnpm --filter server migrate",
+    "dev:server": "pnpm --filter server dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter server build && pnpm --filter web build",
+    "start": "pnpm --filter server start",
+    "test": "pnpm --filter server test",
+    "history": "pnpm --filter server history",
+    "backtest": "pnpm --filter server backtest"
+  }
+}
