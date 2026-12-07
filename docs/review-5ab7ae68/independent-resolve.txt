@@ -1,0 +1,277 @@
+{
+ "scenario": "4a resolve-no-order refusals",
+ "refusals": {
+  "whileActive": "request Pause or Disable before resolving an order",
+  "missingEvidence": "Supply the order ID, exact worker-stopped confirmation and independent nonacceptance evidence",
+  "whileCycleHoldsLock": "account cycle in progress; retry once it has stopped",
+  "unknownOrder": "order is absent, already resolved, or requires separate fill or historical review"
+ },
+ "timeline": [
+  {
+   "t_ms": 607,
+   "clock": "00:11:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x2l0 BUY BTCUSDT from r-a"
+  },
+  {
+   "t_ms": 828,
+   "clock": "00:11:00",
+   "what": "CLI resolve-no-order returned",
+   "code": 1,
+   "out": "request Pause or Disable before resolving an order"
+  },
+  {
+   "t_ms": 1029,
+   "clock": "00:11:00",
+   "what": "CLI resolve-no-order returned",
+   "code": 1,
+   "out": "Supply the order ID, exact worker-stopped confirmation and independent nonacceptance evidence"
+  },
+  {
+   "t_ms": 1239,
+   "clock": "00:11:00",
+   "what": "CLI pause returned",
+   "code": 0,
+   "out": "rev paused"
+  },
+  {
+   "t_ms": 1979,
+   "clock": "00:12:00",
+   "what": "CLI resolve-no-order returned",
+   "code": 1,
+   "out": "account cycle in progress; retry once it has stopped"
+  },
+  {
+   "t_ms": 2187,
+   "clock": "00:12:00",
+   "what": "CLI resolve-no-order returned",
+   "code": 1,
+   "out": "order is absent, already resolved, or requires separate fill or historical review"
+  }
+ ]
+}
+[31m[Nest] 199758  - [39m06/01/2026, 3:11:00 AM [31m  ERROR[39m [38;5;3m[Live] [39m[31mlive cycle rev: Connection terminated unexpectedly[39m
+{
+ "scenario": "4b resolve while the obsolete worker can still dispatch",
+ "pause": "rev pause pending",
+ "resolve": "Recorded operator resolution for bt1x2l0",
+ "statusAfterResolve": "┌─────────┬────┬───────┬─────────────┬───────────────────┬─────────────┬──────────┬──────────────────────────┬──────────────────────────┐\n│ (index) │ id │ name  │ environment │ strategy_id       │ scope       │ state    │ activated_at             │ last_cycle_at            │\n├─────────┼────┼───────┼─────────────┼───────────────────┼─────────────┼──────────┼──────────────────────────┼──────────────────────────┤\n│ 0       │ 1  │ 'rev' │ 'testnet'   │ 'trend_sma100d@1' │ 'dedicated' │ 'paused' │ 2026-12-07T12:08:57.330Z │ 2026-06-01T00:13:00.000Z │\n└─────────┴────┴───────┴─────────────┴───────────────────┴─────────────┴──────────┴──────────────────────────┴──────────────────────────┘\n┌─────────┐\n│ (index) │\n├─────────┤\n└─────────┘\nLIVE_PRODUCTION_ENABLED=false; testnet key file not configured; production key file not configured",
+ "resume": "rev active",
+ "final": {
+  "submissions": [
+   "bt1x5l0@1606ms:FILLED",
+   "bt1x2l0@1616ms:FILLED",
+   "bt1x6l0@2466ms:FILLED"
+  ],
+  "economicPurchases": 2,
+  "simAccepted": [
+   {
+    "cid": "bt1x5l0",
+    "status": "FILLED",
+    "qty": 0.00093,
+    "fees": [
+     "9.300000000000001e-7 BTC"
+    ]
+   },
+   {
+    "cid": "bt1x2l0",
+    "status": "FILLED",
+    "qty": 0.00093,
+    "fees": [
+     "9.300000000000001e-7 BTC"
+    ]
+   },
+   {
+    "cid": "bt1x6l0",
+    "status": "FILLED",
+    "qty": 0.00091,
+    "fees": [
+     "0.03867306625 USDT"
+    ]
+   }
+  ],
+  "orders": [
+   {
+    "cid": "bt1x2l0",
+    "status": "NOT_ACCEPTED",
+    "dispatch_pending": false,
+    "nf": 2,
+    "executed_qty": 0
+   },
+   {
+    "cid": "bt1x5l0",
+    "status": "FILLED",
+    "dispatch_pending": false,
+    "nf": 0,
+    "executed_qty": 0.00093
+   },
+   {
+    "cid": "bt1x6l0",
+    "status": "FILLED",
+    "dispatch_pending": false,
+    "nf": 0,
+    "executed_qty": 0.00091
+   }
+  ],
+  "flows": [
+   "100 USDT",
+   "0.00092907 BTC",
+   "-39.52697625000001 USDT"
+  ],
+  "fills": 2,
+  "btcShare": 0.4035,
+  "booksMatch": true,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "a larger position change: selling 0.35 USDT of BTC is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 629,
+   "clock": "00:11:00",
+   "what": "r-a reached hook granted"
+  },
+  {
+   "t_ms": 630,
+   "clock": "00:11:00",
+   "what": "r-a partitioned (process alive, has not observed)"
+  },
+  {
+   "t_ms": 632,
+   "clock": "00:11:00",
+   "what": "terminated r-a's lock session (server side)"
+  },
+  {
+   "t_ms": 845,
+   "clock": "00:11:00",
+   "what": "CLI pause returned",
+   "code": 0,
+   "out": "rev pause pending"
+  },
+  {
+   "t_ms": 1110,
+   "clock": "00:13:00",
+   "what": "CLI resolve-no-order returned",
+   "code": 0,
+   "out": "Recorded operator resolution for bt1x2l0"
+  },
+  {
+   "t_ms": 1323,
+   "clock": "00:13:00",
+   "what": "CLI status returned",
+   "code": 0,
+   "out": "LIVE_PRODUCTION_ENABLED=false; testnet key file not configured; production key file not configured"
+  },
+  {
+   "t_ms": 1539,
+   "clock": "00:13:00",
+   "what": "CLI resume returned",
+   "code": 0,
+   "out": "rev active"
+  },
+  {
+   "t_ms": 1606,
+   "clock": "00:14:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x5l0 BUY BTCUSDT from r-b"
+  },
+  {
+   "t_ms": 1616,
+   "clock": "00:14:00",
+   "what": "r-b cycle after resume"
+  },
+  {
+   "t_ms": 1616,
+   "clock": "00:14:00",
+   "what": "r-a released"
+  },
+  {
+   "t_ms": 1616,
+   "clock": "00:14:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x2l0 BUY BTCUSDT from r-a"
+  },
+  {
+   "t_ms": 2419,
+   "clock": "00:14:00",
+   "what": "r-a OBSERVED connection error: Connection terminated unexpectedly"
+  },
+  {
+   "t_ms": 2466,
+   "clock": "00:15:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x6l0 SELL BTCUSDT from r-b"
+  }
+ ]
+}
+{
+ "scenario": "4c resolve while acceptance remains ambiguous (lost ack, hidden order)",
+ "pause": "rev paused",
+ "resolve": "Recorded operator resolution for bt1x2l0",
+ "final": {
+  "submissions": [
+   "bt1x2l0@592ms:ExchangeUnknown"
+  ],
+  "economicPurchases": 1,
+  "simAccepted": [
+   {
+    "cid": "bt1x2l0",
+    "status": "FILLED",
+    "qty": 0.00093,
+    "fees": [
+     "9.300000000000001e-7 BTC"
+    ]
+   }
+  ],
+  "orders": [
+   {
+    "cid": "bt1x2l0",
+    "status": "NOT_ACCEPTED",
+    "dispatch_pending": false,
+    "nf": 12,
+    "executed_qty": 0
+   }
+  ],
+  "flows": [
+   "100 USDT",
+   "0.00092907 BTC",
+   "-39.52697625000001 USDT"
+  ],
+  "btcShare": 0.395,
+  "booksMatch": true,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.50 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 592,
+   "clock": "00:11:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x2l0 BUY BTCUSDT from r-a"
+  },
+  {
+   "t_ms": 680,
+   "clock": "00:23:00",
+   "what": "r-a stopped"
+  },
+  {
+   "t_ms": 893,
+   "clock": "00:23:00",
+   "what": "CLI pause returned",
+   "code": 0,
+   "out": "rev paused"
+  },
+  {
+   "t_ms": 1114,
+   "clock": "00:23:00",
+   "what": "CLI resolve-no-order returned",
+   "code": 0,
+   "out": "Recorded operator resolution for bt1x2l0"
+  },
+  {
+   "t_ms": 1324,
+   "clock": "00:23:00",
+   "what": "CLI resume returned",
+   "code": 0,
+   "out": "rev active"
+  }
+ ]
+}

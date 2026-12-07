@@ -18,6 +18,8 @@ export interface AccountInfo {
   makerCommission: number;
   balances: Balance[];
   uid?: number;
+  /** Binance `updateTime`: exchange time of the last change reflected in this snapshot (absent if not reported). */
+  updateTime?: number;
 }
 
 export interface ExchangeFill {
@@ -66,6 +68,9 @@ export interface NewOrder {
   quoteOrderQty?: string;
   price?: string;
   newClientOrderId: string;
+  /** Signed request timestamp (exchange time). Binance rejects the request if it arrives after timestamp + recvWindow. */
+  timestamp?: number;
+  recvWindow?: number;
 }
 
 export interface BookTicker {
@@ -93,6 +98,8 @@ export class ExchangeRejected extends Error {
 
 /** Timeout, network failure or HTTP 5xx: Binance's docs say the execution status is UNKNOWN (could have succeeded). */
 export class ExchangeUnknown extends Error {}
+/** The request provably never left this process (e.g. the TCP connection was refused): Binance cannot have it. */
+export class ExchangeNotSent extends Error {}
 
 export interface SpotExchange {
   readonly environment: 'sim' | 'testnet' | 'production';

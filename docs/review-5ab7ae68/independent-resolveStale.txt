@@ -1,0 +1,90 @@
+{
+ "scenario": "4d resolve while acceptance is ambiguous; balance lags with the order",
+ "resolve": "Recorded operator resolution for bt1x2l0",
+ "final": {
+  "submissions": [
+   "bt1x2l0@607ms:ExchangeUnknown",
+   "bt1x15l0@1920ms:FILLED",
+   "bt1x16l0@1978ms:FILLED"
+  ],
+  "economicPurchases": 2,
+  "orders": [
+   {
+    "cid": "bt1x2l0",
+    "status": "NOT_ACCEPTED",
+    "dispatch_pending": false,
+    "nf": 12,
+    "executed_qty": 0
+   },
+   {
+    "cid": "bt1x15l0",
+    "status": "FILLED",
+    "dispatch_pending": false,
+    "nf": 0,
+    "executed_qty": 0.00093
+   },
+   {
+    "cid": "bt1x16l0",
+    "status": "FILLED",
+    "dispatch_pending": false,
+    "nf": 0,
+    "executed_qty": 0.00091
+   }
+  ],
+  "flows": [
+   "100 USDT",
+   "-39.52697625000001 USDT",
+   "0.00092907 BTC"
+  ],
+  "fills": 2,
+  "btcShare": 0.4035,
+  "booksMatch": true,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "a larger position change: selling 0.35 USDT of BTC is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 607,
+   "clock": "00:11:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x2l0 BUY BTCUSDT from r-a"
+  },
+  {
+   "t_ms": 700,
+   "clock": "00:23:00",
+   "what": "r-a stopped"
+  },
+  {
+   "t_ms": 912,
+   "clock": "00:23:00",
+   "what": "CLI pause returned",
+   "code": 0,
+   "out": "rev paused"
+  },
+  {
+   "t_ms": 1123,
+   "clock": "00:23:00",
+   "what": "CLI resolve-no-order returned",
+   "code": 0,
+   "out": "Recorded operator resolution for bt1x2l0"
+  },
+  {
+   "t_ms": 1334,
+   "clock": "00:23:00",
+   "what": "CLI resume returned",
+   "code": 0,
+   "out": "rev active"
+  },
+  {
+   "t_ms": 1920,
+   "clock": "00:24:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x15l0 BUY BTCUSDT from r-b"
+  },
+  {
+   "t_ms": 1978,
+   "clock": "00:44:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x16l0 SELL BTCUSDT from r-b"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+migrated 001_init.sql
+migrated 002_backtest_kind.sql
+migrated 003_ladder_lots.sql
+migrated 004_archive_and_futures.sql
+migrated 005_futures_capital.sql
+migrated 006_delete_breakout_variants.sql
+migrated 007_spot_backtest_capital.sql
+migrated 008_live.sql
+migrated 009_live_exec_safety.sql
+migrated 010_live_recovery.sql
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[DbService] [39m[32mcreated paper portfolio "H2 daily trend (100d SMA)" with 10000 USDT[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[DbService] [39m[32mcreated paper portfolio "H3 vol-targeted BTC" with 10000 USDT[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[DbService] [39m[32mcreated paper portfolio "H4-A dip ladder (fixed 2%)" with 10000 USDT[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[DbService] [39m[32mcreated paper portfolio "H4-B dip ladder (aging target)" with 10000 USDT[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H2 daily trend (100d SMA)] STAY_CASH: In cash; enters only at the 00:00 UTC daily close (10h). Now 52,483 vs 100d SMA 76,309 (-31.22%).[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H3 vol-targeted BTC] STAY_CASH: Rebalances only at the 00:00 UTC daily close (10h). Now vol 62.9% → target 79.5% vs current 0.0% — would rebalance if the day closed here.[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H2 daily trend (100d SMA)] STAY_CASH: In cash; enters only at the 00:00 UTC daily close (9h). Now 52,815 vs 100d SMA 76,312 (-30.79%).[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H3 vol-targeted BTC] STAY_CASH: Rebalances only at the 00:00 UTC daily close (9h). Now vol 63.0% → target 79.4% vs current 0.0% — would rebalance if the day closed here.[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H2 daily trend (100d SMA)] MISSED: Engine was not running when the 08:00 UTC bar closed; no trade is simulated after the fact.[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H3 vol-targeted BTC] MISSED: Engine was not running when the 08:00 UTC bar closed; no trade is simulated after the fact.[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:53 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H2 daily trend (100d SMA)] STAY_CASH: Catch-up for the missed 2026-12-07 00:00 UTC daily close: No trend: daily close 46,429 vs 100d SMA 75,292 (-38.33%). Sized and filled at the current price.[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:54 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H3 vol-targeted BTC] BUY: Catch-up for the missed 2026-12-07 00:00 UTC daily close: Rebalance up: vol 77.3% → target 64.7% vs current 0.0% (+64.7% of equity). Sized and filled at the current price.[39m
+[32m[Nest] 196329  - [39m12/07/2026, 2:04:54 PM [32m    LOG[39m [38;5;3m[EngineService] [39m[32m[H3 vol-targeted BTC] simulated BUY 0.1332 BTC @ 48,583.43 fee 0.00013320 BTC[39m
+
+=== H2 daily trend (100d SMA) (trend_sma100d@1) ===
+  2026-12-03T13:00  STAY_CASH In cash; enters only at the 00:00 UTC daily close (10h). Now 52,483 vs 100d SMA 76,309 (-31.22%).
+  2026-12-03T14:00  STAY_CASH In cash; enters only at the 00:00 UTC daily close (9h). Now 52,815 vs 100d SMA 76,312 (-30.79%).
+  2026-12-03T15:00  MISSED    Not decided: the engine was not running or not deciding (2026-12-03T15:00 → 2026-12-07T07:00 UTC, 88 bar(s), 4 daily close(s)). No trade is simulated at those bars' prices; a daily strategy evaluates its latest missed daily close 
+  2026-12-07T07:00  MISSED    Engine was not running when the 08:00 UTC bar closed; no trade is simulated after the fact.
+  2026-12-07T08:00  STAY_CASH [catch-up] Catch-up for the missed 2026-12-07 00:00 UTC daily close: No trend: daily close 46,429 vs 100d SMA 75,292 (-38.33%). Sized and filled at the current price.
+  MISSED rows: 89; balance 10000.00 USDT + 0.00000000 BTC; BTC share at 48578.07: 0.0%
+
+=== H3 vol-targeted BTC (voltarget_50@1) ===
+  2026-12-03T13:00  STAY_CASH Rebalances only at the 00:00 UTC daily close (10h). Now vol 62.9% → target 79.5% vs current 0.0% — would rebalance if the day closed here.
+  2026-12-03T14:00  STAY_CASH Rebalances only at the 00:00 UTC daily close (9h). Now vol 63.0% → target 79.4% vs current 0.0% — would rebalance if the day closed here.
+  2026-12-03T15:00  MISSED    Not decided: the engine was not running or not deciding (2026-12-03T15:00 → 2026-12-07T07:00 UTC, 88 bar(s), 4 daily close(s)). No trade is simulated at those bars' prices; a daily strategy evaluates its latest missed daily close 
+  2026-12-07T07:00  MISSED    Engine was not running when the 08:00 UTC bar closed; no trade is simulated after the fact.
+  2026-12-07T08:00  BUY       [catch-up] Catch-up for the missed 2026-12-07 00:00 UTC daily close: Rebalance up: vol 77.3% → target 64.7% vs current 0.0% (+64.7% of equity). Sized and filled at the current price.
+  MISSED rows: 89; balance 3528.69 USDT + 0.13306680 BTC; BTC share at 48578.07: 64.7%
+
+DAILY CATCH-UP SCENARIO OK

@@ -5,7 +5,7 @@
 require('reflect-metadata');
 const { Pool } = require('pg');
 const { LiveService } = require('../dist/live/live.controller');
-const { ExchangeUnknown, ExchangeRejected } = require('../dist/live/exchange');
+const { ExchangeUnknown, ExchangeRejected, ExchangeNotSent } = require('../dist/live/exchange');
 
 const name = process.argv[2];
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, application_name: name, max: 4 });
@@ -63,6 +63,7 @@ process.on('message', async (m) => {
     if (!m.error) return p.resolve(m.value);
     const e = m.error;
     return p.reject(e.name === 'ExchangeUnknown' ? new ExchangeUnknown(e.message)
+      : e.name === 'ExchangeNotSent' && ExchangeNotSent ? new ExchangeNotSent(e.message)
       : e.name === 'ExchangeRejected' ? new ExchangeRejected(e.code, e.message) : new Error(e.message));
   }
   now = m.now;

@@ -1,0 +1,81 @@
+[31m[Nest] 199953  - [39m06/01/2026, 3:11:00 AM [31m  ERROR[39m [38;5;3m[Live] [39m[31mlive cycle rev: Connection terminated unexpectedly[39m
+{
+ "scenario": "5a Disable during an unobserved dispatch grant",
+ "disable": "rev disable pending",
+ "whileTradesHidden": {
+  "orders": [
+   {
+    "cid": "bt1x2l0",
+    "status": "RECONCILING",
+    "dispatch_pending": false,
+    "nf": 0,
+    "executed_qty": 0.00093
+   }
+  ],
+  "lastCycle": {
+   "status": "WAITING",
+   "waiting_for": "bt1x2l0: RECONCILING; waiting for final status and complete fills"
+  }
+ },
+ "statusAfter": "┌─────────┬────┬───────┬─────────────┬───────────────────┬─────────────┬────────────┬──────────────────────────┬──────────────────────────┐\n│ (index) │ id │ name  │ environment │ strategy_id       │ scope       │ state      │ activated_at             │ last_cycle_at            │\n├─────────┼────┼───────┼─────────────┼───────────────────┼─────────────┼────────────┼──────────────────────────┼──────────────────────────┤\n│ 0       │ 1  │ 'rev' │ 'testnet'   │ 'trend_sma100d@1' │ 'dedicated' │ 'disabled' │ 2026-12-07T12:09:02.214Z │ 2026-06-01T00:13:00.000Z │\n└─────────┴────┴───────┴─────────────┴───────────────────┴─────────────┴────────────┴──────────────────────────┴──────────────────────────┘\n┌─────────┐\n│ (index) │\n├─────────┤\n└─────────┘\nLIVE_PRODUCTION_ENABLED=false; testnet key file not configured; production key file not configured",
+ "final": {
+  "submissions": [
+   "bt1x2l0@848ms:FILLED"
+  ],
+  "orders": [
+   {
+    "cid": "bt1x2l0",
+    "status": "FILLED",
+    "dispatch_pending": false,
+    "nf": 0,
+    "executed_qty": 0.00093
+   }
+  ],
+  "fills": 3,
+  "flows": [
+   "100 USDT"
+  ],
+  "booksMatch": true,
+  "lastCycle": {
+   "status": "DISABLED",
+   "waiting_for": "trading disabled; outstanding orders reconciled"
+  },
+  "cyclesAfterResolved": 1
+ },
+ "timeline": [
+  {
+   "t_ms": 636,
+   "clock": "00:11:00",
+   "what": "d-a reached hook granted"
+  },
+  {
+   "t_ms": 638,
+   "clock": "00:11:00",
+   "what": "terminated d-a's lock session (server side)"
+  },
+  {
+   "t_ms": 847,
+   "clock": "00:11:00",
+   "what": "CLI disable returned",
+   "code": 0,
+   "out": "rev disable pending"
+  },
+  {
+   "t_ms": 848,
+   "clock": "00:11:00",
+   "what": "SIMULATOR RECEIVED newOrder bt1x2l0 BUY BTCUSDT from d-a"
+  },
+  {
+   "t_ms": 1651,
+   "clock": "00:11:00",
+   "what": "d-a OBSERVED connection error: Connection terminated unexpectedly"
+  },
+  {
+   "t_ms": 1943,
+   "clock": "00:14:00",
+   "what": "CLI status returned",
+   "code": 0,
+   "out": "LIVE_PRODUCTION_ENABLED=false; testnet key file not configured; production key file not configured"
+  }
+ ]
+}

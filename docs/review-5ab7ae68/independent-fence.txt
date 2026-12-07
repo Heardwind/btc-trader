@@ -1,0 +1,183 @@
+[31m[Nest] 198881  - [39m06/01/2026, 3:11:00 AM [31m  ERROR[39m [38;5;3m[Live] [39m[31mlive cycle rev: Client has encountered a connection error and is not queryable[39m
+{
+ "scenario": "2 ledger-read fence, first worker observes the disconnect",
+ "takeover": {
+  "flows": [
+   "100 USDT"
+  ],
+  "submissions": [
+   "bt1x3l0@1043ms:FILLED"
+  ],
+  "fills": 1
+ },
+ "afterObsoleteWorker": {
+  "flows": [
+   "100 USDT"
+  ],
+  "submissions": [
+   "bt1x3l0@1043ms:FILLED"
+  ],
+  "orders": 1,
+  "booksMatch": true,
+  "cycleErrors": [
+   "[live rev] cycle failed: Client has encountered a connection error and is not queryable"
+  ]
+ },
+ "finalAfterTwoEqualDeposits": {
+  "flows": [
+   "100 USDT",
+   "100 USDT",
+   "100.00000000000001 USDT"
+  ],
+  "submissions": 3,
+  "economicPurchases": 3,
+  "btcShare": 0.3993,
+  "booksMatch": true
+ },
+ "timeline": [
+  {
+   "t_ms": 593,
+   "clock": "00:11:00",
+   "what": "f-a reached hook ledger"
+  },
+  {
+   "t_ms": 596,
+   "clock": "00:11:00",
+   "what": "terminated f-a's lock session (server side)"
+  },
+  {
+   "t_ms": 600,
+   "clock": "00:11:00",
+   "what": "f-a OBSERVED connection error: terminating connection due to administrator command"
+  },
+  {
+   "t_ms": 604,
+   "clock": "00:11:00",
+   "what": "f-a OBSERVED connection error: Connection terminated unexpectedly"
+  },
+  {
+   "t_ms": 1043,
+   "clock": "00:11:01",
+   "what": "SIMULATOR RECEIVED newOrder bt1x3l0 BUY BTCUSDT from f-b"
+  },
+  {
+   "t_ms": 1055,
+   "clock": "00:11:01",
+   "what": "f-b cycle done"
+  },
+  {
+   "t_ms": 1059,
+   "clock": "00:11:01",
+   "what": "f-a released"
+  },
+  {
+   "t_ms": 1061,
+   "clock": "00:11:01",
+   "what": "f-a tick returned"
+  },
+  {
+   "t_ms": 1139,
+   "clock": "00:13:01",
+   "what": "SIMULATOR RECEIVED newOrder bt1x5l0 BUY BTCUSDT from f-b"
+  },
+  {
+   "t_ms": 1220,
+   "clock": "00:15:01",
+   "what": "SIMULATOR RECEIVED newOrder bt1x7l0 BUY BTCUSDT from f-b"
+  }
+ ]
+}
+[31m[Nest] 198911  - [39m06/01/2026, 3:11:00 AM [31m  ERROR[39m [38;5;3m[Live] [39m[31mlive cycle rev: Connection terminated unexpectedly[39m
+{
+ "scenario": "2 ledger-read fence, first worker does NOT observe (partition) the disconnect",
+ "takeover": {
+  "flows": [
+   "100 USDT"
+  ],
+  "submissions": [
+   "bt1x3l0@1069ms:FILLED"
+  ],
+  "fills": 1
+ },
+ "afterObsoleteWorker": {
+  "flows": [
+   "100 USDT"
+  ],
+  "submissions": [
+   "bt1x3l0@1069ms:FILLED"
+  ],
+  "orders": 1,
+  "booksMatch": true,
+  "cycleErrors": [
+   "[live rev] cycle failed: Connection terminated unexpectedly"
+  ]
+ },
+ "finalAfterTwoEqualDeposits": {
+  "flows": [
+   "100 USDT",
+   "100 USDT",
+   "100.00000000000001 USDT"
+  ],
+  "submissions": 3,
+  "economicPurchases": 3,
+  "btcShare": 0.3993,
+  "booksMatch": true
+ },
+ "timeline": [
+  {
+   "t_ms": 613,
+   "clock": "00:11:00",
+   "what": "f-a reached hook ledger"
+  },
+  {
+   "t_ms": 613,
+   "clock": "00:11:00",
+   "what": "f-a partitioned"
+  },
+  {
+   "t_ms": 614,
+   "clock": "00:11:00",
+   "what": "terminated f-a's lock session (server side)"
+  },
+  {
+   "t_ms": 1069,
+   "clock": "00:11:01",
+   "what": "SIMULATOR RECEIVED newOrder bt1x3l0 BUY BTCUSDT from f-b"
+  },
+  {
+   "t_ms": 1079,
+   "clock": "00:11:01",
+   "what": "f-b cycle done"
+  },
+  {
+   "t_ms": 1082,
+   "clock": "00:11:01",
+   "what": "f-a released"
+  },
+  {
+   "t_ms": 2583,
+   "clock": "00:11:01",
+   "what": "f-a still blocked on its dead session; healing"
+  },
+  {
+   "t_ms": 2592,
+   "clock": "00:11:01",
+   "what": "f-a OBSERVED connection error: Connection terminated unexpectedly"
+  },
+  {
+   "t_ms": 2603,
+   "clock": "00:11:01",
+   "what": "f-a tick returned"
+  },
+  {
+   "t_ms": 2726,
+   "clock": "00:13:01",
+   "what": "SIMULATOR RECEIVED newOrder bt1x5l0 BUY BTCUSDT from f-b"
+  },
+  {
+   "t_ms": 2800,
+   "clock": "00:15:01",
+   "what": "SIMULATOR RECEIVED newOrder bt1x7l0 BUY BTCUSDT from f-b"
+  }
+ ]
+}

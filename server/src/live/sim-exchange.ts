@@ -1,5 +1,5 @@
 import { floorToStep, parseSymbol, RawSymbol, SymbolRules } from './filters';
-import { AccountInfo, BookTicker, ExchangeRejected, ExchangeUnknown, NewOrder, OrderState, SpotExchange, Trade } from './exchange';
+import { AccountInfo, BookTicker, ExchangeNotSent, ExchangeRejected, ExchangeUnknown, NewOrder, OrderState, SpotExchange, Trade } from './exchange';
 
 /**
  * Deterministic in-memory Binance spot account for tests and the scripted verification. It enforces the same
@@ -58,6 +58,10 @@ export class SimExchange implements SpotExchange {
   /** Awaited at the start of account() / newOrder(), to interleave concurrent workers deterministically. */
   beforeAccount: (() => Promise<void>) | null = null;
   beforeNewOrder: ((o: NewOrder) => Promise<void>) | null = null;
+  /** The next newOrder fails to connect (connection refused): the request provably never leaves the client. */
+  refuseNextConnection = false;
+  /** Exchange time of the last balance change (reported as account().updateTime, like Binance). */
+  lastBalanceUpdate = 0;
   /** Exchange time at which each order was accepted (by client id). */
   acceptedAt = new Map<string, number>();
 
@@ -71,6 +75,7 @@ export class SimExchange implements SpotExchange {
     const b = this.balances.get(asset) ?? { free: 0, locked: 0 };
     b.free += amount;
     this.balances.set(asset, b);
+    this.lastBalanceUpdate = this.now();
   }
 
   setBook(symbol: string, mid: number, spreadBps = 1) {
@@ -78,6 +83,10 @@ export class SimExchange implements SpotExchange {
   }
 
   async serverTime() {
+    return this.now();
+  }
+  /** Timestamp a signed request would carry now (exchange time). */
+  async requestTimestamp() {
     return this.now();
   }
   async exchangeInfo(symbols: string[]) {
@@ -98,6 +107,7 @@ export class SimExchange implements SpotExchange {
     if (this.beforeAccount) await this.beforeAccount();
     return {
       canTrade: true, canWithdraw: false, canDeposit: true, accountType: 'SPOT', permissions: ['SPOT'], takerCommission: this.takerFee, makerCommission: this.takerFee,
+      updateTime: this.lastBalanceUpdate,
       balances: [...this.balances.entries()].filter(([, b]) => b.free + b.locked > 0).map(([asset, b]) => ({ asset, free: b.free, locked: b.locked })),
     };
   }
@@ -126,6 +136,14 @@ export class SimExchange implements SpotExchange {
     if (this.dropNextRequest) {
       this.dropNextRequest = false;
       throw new ExchangeUnknown('POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance)');
+    }
+    if (this.refuseNextConnection) {
+      this.refuseNextConnection = false;
+      throw new ExchangeNotSent('POST /api/v3/order: connect ECONNREFUSED (simulated: connection refused, request never sent)');
+    }
+    // Binance: a signed request that arrives after timestamp + recvWindow is rejected before the matching engine.
+    if (o.timestamp !== undefined && this.now() - o.timestamp > (o.recvWindow ?? 5000)) {
+      throw new ExchangeRejected(-1021, 'Timestamp for this request is outside of the recvWindow.');
     }
     const r = this.rules(o.symbol);
     if (this.orders.some((x) => x.clientOrderId === o.newClientOrderId && (x.status === 'NEW' || x.status === 'PARTIALLY_FILLED'))) {
@@ -162,6 +180,7 @@ export class SimExchange implements SpotExchange {
       }
       this.balances.set(r.baseAsset, base);
       this.balances.set(r.quoteAsset, quote);
+      this.lastBalanceUpdate = this.now();
       // Split into tradesPerOrder trades on the lot step (the last one takes the remainder); totals are unchanged.
       const n = Math.max(1, Math.min(this.tradesPerOrder, Math.round(execQty / Number(r.stepSize))));
       const part = Number(floorToStep(execQty / n, r.stepSize));

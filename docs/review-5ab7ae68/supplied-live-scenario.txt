@@ -1,0 +1,162 @@
+migrated 001_init.sql
+migrated 002_backtest_kind.sql
+migrated 003_ladder_lots.sql
+migrated 004_archive_and_futures.sql
+migrated 005_futures_capital.sql
+migrated 006_delete_breakout_variants.sql
+migrated 007_spot_backtest_capital.sql
+migrated 008_live.sql
+migrated 009_live_exec_safety.sql
+migrated 010_live_recovery.sql
+
+[1 zero-balance start] DONE | target 75.4% | equity 0.00 | BTC —
+   flows: —
+   planned: —
+   orders: —
+   skipped: —
+   waiting for: a deposit (managed balance is zero)
+
+[2 deposit 4 USDT (< 5 USDT minimum)] DONE | target 75.4% | equity 4.00 | BTC 0.0%
+   flows: +4 USDT
+   planned: —
+   orders: —
+   skipped: notional 2.56 USDT below the 5 minimum
+   waiting for: more USDT: the 3.02 USDT order needed is below the 5 USDT exchange minimum
+   notes: deposit: 4 USDT (4.00 USDT)
+
+[2b same balance again] DONE | target 75.4% | equity 4.00 | BTC 0.0%
+   flows: —
+   planned: —
+   orders: —
+   skipped: —
+   waiting for: the next daily close (2026-12-05T00:00 UTC): this strategy rebalances only at a daily close (band 10 points) or after a deposit; BTC share 0.0 %, target 75.4 %
+
+[3 top-up 20 USDT] DONE | target 75.4% | equity 24.00 | BTC 0.0%
+   flows: +20 USDT
+   planned: BUY 0.00035 BTCUSDT
+   orders: bt1x4l0:FILLED
+   skipped: —
+   waiting for: —
+   notes: deposit: 20 USDT (20.00 USDT)
+
+[4 restart after ~2-day outage] DONE | target 64.7% | equity 23.09 | BTC 73.6%
+   flows: —
+   planned: —
+   orders: —
+   skipped: —
+   waiting for: the next daily close: current BTC share 73.6 % is within 10 points of the 64.7 % target
+   notes: missed interval: no cycle from 2026-12-04T12:02:10.000Z to 2026-12-07T09:10:05.000Z (4148 min, 3 daily close(s)); acting on the current valid target only
+
+[5 BTC deposit 0.0005] DONE | target 64.7% | equity 47.38 | BTC 87.1%
+   flows: +0.0005 BTC
+   planned: SELL 0.00021 BTCUSDT
+   orders: bt1x6l0:FILLED
+   skipped: —
+   waiting for: —
+   notes: deposit: 0.0005 BTC (24.29 USDT)
+
+[6 USDC deposit 30] DONE | target 64.7% | equity 77.37 | BTC 40.2%
+   flows: +30 USDC
+   planned: BUY 0.00038 BTCUSDC, SELL 11 USDCUSDT
+   orders: bt1x7l0:FILLED, bt1x7l1:FILLED
+   skipped: quantity rounds to zero at the lot step
+   waiting for: conversion proceeds to settle; the next cycle invests them
+   notes: deposit: 30 USDC (30.00 USDT)
+
+[6b next cycle after conversion] DONE | target 64.7% | equity 77.33 | BTC 64.0%
+   flows: —
+   planned: —
+   orders: —
+   skipped: —
+   waiting for: the next daily close (2026-12-08T00:00 UTC): this strategy rebalances only at a daily close (band 10 points) or after a deposit; BTC share 64.0 %, target 64.7 %
+
+[7 deposit 40 USDT, book fills only 40 %] DONE | target 64.7% | equity 117.33 | BTC 42.2%
+   flows: +40 USDT
+   planned: BUY 0.00054 BTCUSDT
+   orders: bt1x9l0:PARTIALLY_FILLED_EXPIRED
+   skipped: —
+   waiting for: the next cycle to finish the remaining part of the rebalance
+   notes: deposit: 40 USDT (40.00 USDT)
+
+[7b remainder next cycle] DONE | target 64.7% | equity 117.32 | BTC 50.9%
+   flows: —
+   planned: BUY 0.00033 BTCUSDT
+   orders: bt1x10l0:FILLED
+   skipped: —
+   waiting for: —
+
+[8 deposit 25 USDT, order accepted but response lost] DONE | target 64.7% | equity 142.31 | BTC 53.2%
+   flows: +25 USDT
+   planned: BUY 0.00033 BTCUSDT
+   orders: bt1x11l0:UNKNOWN
+   skipped: —
+   waiting for: Waiting for bt1x11l0: UNKNOWN, order outcome or fills unresolved
+   notes: deposit: 25 USDT (25.00 USDT) | order bt1x11l0 waiting for a final order status and all fills; remaining legs deferred
+
+[8b restart: reconcile before anything else] DONE | target 64.7% | equity 142.29 | BTC 64.5%
+   flows: —
+   planned: —
+   orders: —
+   skipped: quantity rounds to zero at the lot step
+   waiting for: more USDT: the 0.35 USDT order needed is below the 5 USDT exchange minimum
+   notes: reconciled bt1x11l0: Binance status FILLED, executed 0.00033
+
+[9 deposit 10 USDT, request never reaches Binance] DONE | target 64.7% | equity 152.29 | BTC 60.2%
+   flows: +10 USDT
+   planned: BUY 0.00014 BTCUSDT
+   orders: bt1x13l0:UNKNOWN
+   skipped: —
+   waiting for: Waiting for bt1x13l0: UNKNOWN, order outcome or fills unresolved
+   notes: deposit: 10 USDT (10.00 USDT) | order bt1x13l0 waiting for a final order status and all fills; remaining legs deferred
+
+[9b 20 s later: still unknown → no new order] WAITING | target — | equity — | BTC —
+   flows: —
+   planned: —
+   orders: —
+   skipped: —
+   waiting for: bt1x13l0: outcome unknown after 1 negative lookup(s); waiting for exchange evidence or operator resolution
+
+[9c 5 min later: still not visible → still no new order (a lookup can lag acceptance)] WAITING | target — | equity — | BTC —
+   flows: —
+   planned: —
+   orders: —
+   skipped: —
+   waiting for: bt1x13l0: outcome unknown after 2 negative lookup(s); waiting for exchange evidence or operator resolution
+
+[9d after >10 min and 3 lookups: still unknown] WAITING | target — | equity — | BTC —
+   flows: —
+   planned: —
+   orders: —
+   skipped: —
+   waiting for: bt1x13l0: outcome unknown after 3 negative lookup(s); waiting for exchange evidence or operator resolution
+   notes: missed interval: no cycle from 2026-12-07T09:22:55.000Z to 2026-12-07T09:28:55.000Z (6 min, 0 daily close(s)); acting on the current valid target only
+
+[9e operator attested nonacceptance, then resumed] DONE | target 64.7% | equity 152.29 | BTC 60.2%
+   flows: —
+   planned: BUY 0.00014 BTCUSDT
+   orders: bt1x17l0:FILLED
+   skipped: —
+   waiting for: —
+
+[10 paused + 15 USDT deposit] PAUSED | target 64.7% | equity 167.28 | BTC 58.9%
+   flows: +15 USDT
+   planned: BUY 0.00019 BTCUSDT
+   orders: —
+   skipped: —
+   waiting for: paused: verification — 1 order(s) planned, not sent
+   notes: deposit: 15 USDT (15.00 USDT)
+
+[10b resumed] DONE | target 64.7% | equity 167.28 | BTC 58.9%
+   flows: —
+   planned: BUY 0.00019 BTCUSDT
+   orders: bt1x19l0:FILLED
+   skipped: —
+   waiting for: —
+
+H3 cash flows by asset: BTC 0.0005 (1 flow(s), 24.29 USDT); USDC 30 (1 flow(s), 30.00 USDT); USDT 114 (6 flow(s), 114.00 USDT)
+H3 equity 167.28 USDT = net contributions 168.29 + trading P&L -1.00; fees 0.12 USDT over 9 fills
+
+[H2 USDT top-up] target 0 (daily close 46,429 vs 100d SMA 75,292 (-38.33%).); orders 0; waiting for: the next daily close (2026-12-08T00:00 UTC): BTC share 0.0 % is at the 0.0 % target within one minimum order
+[H2 BTC deposit] planned SELL 0.00100 BTCUSDT; orders FILLED
+
+LIVE SCENARIO OK
