@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS book_snapshots (
 );
 
 CREATE TABLE IF NOT EXISTS strategies (
-  id          text PRIMARY KEY,          -- e.g. breakout_confirmed@1
+  id          text PRIMARY KEY,          -- e.g. trend_sma100d@1
   name        text NOT NULL,
   version     integer NOT NULL,
   description text NOT NULL,

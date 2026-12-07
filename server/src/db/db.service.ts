@@ -1,17 +1,19 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 import { config } from '../config';
-import { STRATEGIES } from '../strategy/registry';
+import { ALL_STRATEGIES } from '../strategy/registry';
 import { migrate } from './migrate';
 
-/** Paper portfolios run side by side on identical live data, with the same capital, costs and risk limits. */
-const PORTFOLIOS = [
-  { name: 'Baseline breakout', strategyId: 'breakout_baseline@1', status: 'active', role: 'baseline' },
-  { name: 'H1 confirmed breakout', strategyId: 'breakout_confirmed@1', status: 'active', role: 'candidate' },
-  { name: 'H1 + premium filter', strategyId: 'breakout_confirmed_prem@1', status: 'testing', role: 'candidate' },
-  { name: 'Ablation: flow only', strategyId: 'breakout_flow@1', status: 'testing', role: 'ablation' },
-  { name: 'Ablation: Coinbase only', strategyId: 'breakout_xvenue@1', status: 'testing', role: 'ablation' },
-];
+/**
+ * Paper portfolios run side by side on identical live data, costs and risk limits. `capital` is each portfolio's own
+ * starting balance (default STARTING_CAPITAL_USDT); it is fixed when the portfolio is created.
+ */
+const PORTFOLIOS: { name: string; strategyId: string; status: string; role: string; capital?: number }[] = [
+  { name: 'H2 daily trend (100d SMA)', strategyId: 'trend_sma100d@1', status: 'testing', role: 'candidate' },
+  { name: 'H3 vol-targeted BTC', strategyId: 'voltarget_50@1', status: 'testing', role: 'candidate' },
+  { name: 'H4-A dip ladder (fixed 2%)', strategyId: 'ladder_fixed2@1', status: 'testing', role: 'candidate' },
+  { name: 'H4-B dip ladder (aging target)', strategyId: 'ladder_aging@1', status: 'testing', role: 'candidate' },
+]
 
 const canon = (o: Record<string, unknown>) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 
@@ -22,7 +24,7 @@ export class DbService implements OnModuleDestroy {
 
   async init(): Promise<void> {
     await migrate(this.pool);
-    for (const s of STRATEGIES) {
+    for (const s of ALL_STRATEGIES) {
       await this.pool.query(
         `INSERT INTO strategies (id, name, version, description, params) VALUES ($1,$2,$3,$4,$5)
          ON CONFLICT (id) DO NOTHING`,
@@ -38,11 +40,11 @@ export class DbService implements OnModuleDestroy {
       const r = await this.pool.query(
         `INSERT INTO portfolios (name, strategy_id, mode, status, role, starting_capital)
          VALUES ($1,$2,'PAPER',$3,$4,$5) ON CONFLICT (name) DO NOTHING RETURNING id`,
-        [p.name, p.strategyId, p.status, p.role, config.startingCapital],
+        [p.name, p.strategyId, p.status, p.role, p.capital ?? config.startingCapital],
       );
       if (r.rowCount) {
-        await this.pool.query(`INSERT INTO balances (portfolio_id, usdt, btc) VALUES ($1,$2,0)`, [r.rows[0].id, config.startingCapital]);
-        this.log.log(`created paper portfolio "${p.name}" with ${config.startingCapital} USDT`);
+        await this.pool.query(`INSERT INTO balances (portfolio_id, usdt, btc) VALUES ($1,$2,0)`, [r.rows[0].id, p.capital ?? config.startingCapital]);
+        this.log.log(`created paper portfolio "${p.name}" with ${p.capital ?? config.startingCapital} USDT`);
       }
     }
   }

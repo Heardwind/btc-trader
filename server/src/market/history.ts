@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import { lastCandleTime, upsertCandles, Venue } from '../db/candles';
 import { HOUR_MS } from '../strategy/types';
-import { binanceKlines, binancePremiumKlines, coinbaseCandles, floorHour } from './clients';
+import { binanceFundingHistory, binanceKlines, binanceMarkKlines, binancePremiumKlines, binanceUmKlines, coinbaseCandles, floorHour } from './clients';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -15,6 +15,8 @@ export const FEEDS: FeedSpec[] = [
   { venue: 'coinbase', symbol: 'BTC-USD' },
   { venue: 'coinbase', symbol: 'USDT-USD' },
   { venue: 'binance_um_premium', symbol: 'BTCUSDT' },
+  { venue: 'binance_um', symbol: 'BTCUSDT' },
+  { venue: 'binance_um_mark', symbol: 'BTCUSDT' },
 ];
 
 /**
@@ -23,8 +25,13 @@ export const FEEDS: FeedSpec[] = [
  */
 export async function syncFeed(pool: Pool, f: FeedSpec, defaultStart: number, overlapHours = 2, log = false): Promise<number> {
   const last = await lastCandleTime(pool, f.venue, f.symbol);
-  let from = last !== null ? last - overlapHours * HOUR_MS : defaultStart;
-  const lastClosedOpen = floorHour(Date.now()) - HOUR_MS; // open time of the most recent closed bar
+  const from = last !== null ? last - overlapHours * HOUR_MS : defaultStart;
+  return syncRange(pool, f, from, floorHour(Date.now()) - HOUR_MS, log);
+}
+
+/** Fetch and upsert closed hourly bars with open times in [from, untilOpen]. Idempotent. */
+export async function syncRange(pool: Pool, f: FeedSpec, from: number, untilOpen: number, log = false): Promise<number> {
+  const lastClosedOpen = Math.min(untilOpen, floorHour(Date.now()) - HOUR_MS);
   let total = 0;
   while (from <= lastClosedOpen) {
     let bars;
@@ -34,6 +41,12 @@ export async function syncFeed(pool: Pool, f: FeedSpec, defaultStart: number, ov
       step = 1000;
     } else if (f.venue === 'binance_um_premium') {
       bars = await binancePremiumKlines(f.symbol, from, 1500);
+      step = 1500;
+    } else if (f.venue === 'binance_um') {
+      bars = await binanceUmKlines(f.symbol, from, 1500);
+      step = 1500;
+    } else if (f.venue === 'binance_um_mark') {
+      bars = await binanceMarkKlines(f.symbol, from, 1500);
       step = 1500;
     } else {
       step = 300;
@@ -46,6 +59,29 @@ export async function syncFeed(pool: Pool, f: FeedSpec, defaultStart: number, ov
     if (log) console.log(`${f.venue}:${f.symbol} ${new Date(from).toISOString()} +${closed.length}`);
     const maxT = bars.length ? Math.max(...bars.map((b) => b.openTime)) : from;
     from = Math.max(from + step * HOUR_MS * (bars.length ? 0 : 1), maxT + HOUR_MS);
+  }
+  return total;
+}
+
+/** Settled funding (actual settlement times), resumed from the last stored row. Idempotent. */
+export async function syncFunding(pool: Pool, symbol: string, defaultStart: number, log = false): Promise<number> {
+  const r = await pool.query(`SELECT max(funding_time) t FROM funding_rates WHERE symbol=$1`, [symbol]);
+  let from = r.rows[0].t ? new Date(r.rows[0].t).getTime() + 1 : defaultStart;
+  let total = 0;
+  for (;;) {
+    const rows = await binanceFundingHistory(symbol, from, 1000);
+    if (!rows.length) break;
+    for (const x of rows) {
+      const q = await pool.query(
+        `INSERT INTO funding_rates (symbol, funding_time, funding_rate, mark_price) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+        [symbol, new Date(x.fundingTime), x.fundingRate, x.markPrice],
+      );
+      total += q.rowCount ?? 0;
+    }
+    if (log) console.log(`funding ${symbol} ${new Date(from).toISOString()} +${rows.length}`);
+    from = rows[rows.length - 1].fundingTime + 1;
+    if (rows.length < 1000) break;
+    await sleep(200);
   }
   return total;
 }

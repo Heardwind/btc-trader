@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runBacktest } from '../src/backtest/backtest';
 import { isFlat, settle, simulateBookBuy, simulateBookSell, walkBook } from '../src/engine/fill-model';
 import { drawdowns } from '../src/engine/metrics';
-import { makeBreakout } from '../src/strategy/breakout';
-import { Bar, HOUR_MS } from '../src/strategy/types';
+import { Bar, HOUR_MS, StrategyDef } from '../src/strategy/types';
 
 const book = { bids: [[100, 1], [99, 2]] as [number, number][], asks: [[101, 1], [102, 2]] as [number, number][], ts: Date.now() };
 
@@ -47,54 +46,18 @@ describe('fill model', () => {
   });
 });
 
-describe('breakout strategy', () => {
-  const base = makeBreakout('t@1', 't', 1, '', {});
-  const flow = makeBreakout('f@1', 'f', 1, '', { useFlow: true });
-  const xv = makeBreakout('x@1', 'x', 1, '', { useCoinbase: true });
-
-  it('enters only when close exceeds the prior 24h high', () => {
-    const closes = Array(30).fill(100);
-    expect(base.evaluate({ bars: bars(closes), coinbase: new Map(), premium: new Map(), position: null }).action).toBe('STAY_CASH');
-    closes[29] = 101;
-    const r = base.evaluate({ bars: bars(closes), coinbase: new Map(), premium: new Map(), position: null });
-    expect(r.action).toBe('BUY');
-    expect(r.stopPrice).toBeLessThan(101);
-  });
-
-  it('skips a breakout with weak taker buying and explains why', () => {
-    const closes = Array(30).fill(100);
-    closes[29] = 101;
-    const b = bars(closes);
-    b[29].takerBuyBase = 4; // 40%
-    const r = flow.evaluate({ bars: b, coinbase: new Map(), premium: new Map(), position: null });
-    expect(r.action).toBe('SKIP');
-    expect(r.reason).toMatch(/taker-buy share 40\.0%/);
-  });
-
-  it('treats missing Coinbase data as unavailable, never as confirmation', () => {
-    const closes = Array(30).fill(100);
-    closes[29] = 101;
-    const r = xv.evaluate({ bars: bars(closes), coinbase: new Map(), premium: new Map(), position: null });
-    expect(r.action).toBe('SKIP');
-    expect(r.conditions.find((c) => c.key === 'coinbase_confirm')!.met).toBeNull();
-  });
-
-  it('exits on channel break or stop', () => {
-    const closes = Array(30).fill(100);
-    closes[29] = 99;
-    const pos = { qty: 1, entryPrice: 100, entryTime: 0, stopPrice: 90 };
-    expect(base.evaluate({ bars: bars(closes), coinbase: new Map(), premium: new Map(), position: pos }).action).toBe('SELL');
-    closes[29] = 100;
-    expect(base.evaluate({ bars: bars(closes), coinbase: new Map(), premium: new Map(), position: pos }).action).toBe('HOLD');
-  });
-});
-
 describe('backtest', () => {
   it('fills at the NEXT bar open, never at the decision close', () => {
     const closes = [...Array(30).fill(100), 110, 120, 120];
     const b = bars(closes);
-    b[31].open = 115; // first observable price after the breakout bar closes
-    const s = makeBreakout('t@1', 't', 1, '', {});
+    b[31].open = 115; // first observable price after the decision bar closes
+    // Minimal scripted strategy: enter at the close of bar 30 (the jump to 110), then hold.
+    const s: StrategyDef = {
+      id: 't@1', name: 't', version: 1, description: '', params: {}, lookback: 1,
+      evaluate: ({ bars: w, position }) => (w[w.length - 1].openTime === 30 * HOUR_MS && !position
+        ? { signal: 'ENTER', action: 'BUY', reason: 'scripted', conditions: [] }
+        : { signal: 'NONE', action: 'HOLD', reason: 'scripted', conditions: [] }),
+    };
     const r = runBacktest(s, b, new Map(), new Map(), { startTime: 0, endTime: 1e15, capital: 1000, feeBps: 0, slippageBps: 0, maxExposure: 1 });
     // bought at 115, marked at 120 at bar 31 close
     const last = r.points[r.points.length - 1];

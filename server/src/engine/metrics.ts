@@ -1,3 +1,5 @@
+import { isFlat } from './fill-model';
+
 export interface EquityPoint {
   ts: number;
   equity: number;
@@ -30,6 +32,79 @@ export interface Metrics {
   fees: number;
   turnover: number | null; // traded notional / avg equity
   days: number;
+  fills?: number; // executed orders (buys + sells, incl. partial rebalances)
+}
+
+export interface LotFill {
+  side: 'BUY' | 'SELL';
+  qty: number; // BTC gross
+  price: number;
+  quoteQty: number; // USDT gross
+  fee: number; // BTC on buys, USDT on sells (Binance convention)
+  feeUsdt: number;
+  ts: number;
+}
+
+/**
+ * Average-cost position accounting. A round trip (ClosedTrade) runs from the first buy while flat to the
+ * sell that leaves the position flat; partial rebalances in between adjust cost basis and realized P&L.
+ * For a single buy and a single full sell this equals (sell proceeds after fee) - (buy cost).
+ */
+export class LotTracker {
+  btc = 0;
+  cost = 0; // remaining cost basis of the BTC held, USDT
+  private realized = 0;
+  private fees = 0;
+  private spent = 0;
+  private sold = 0;
+  private bought = 0;
+  private entryTime = 0;
+
+  get avgEntryPrice(): number | null {
+    return this.btc > 0 ? this.cost / this.btc : null;
+  }
+
+  apply(f: LotFill): ClosedTrade | null {
+    if (f.side === 'BUY') {
+      if (isFlat(this.btc, f.price)) {
+        this.realized = 0;
+        this.fees = 0;
+        this.spent = 0;
+        this.sold = 0;
+        this.bought = 0;
+        this.entryTime = f.ts;
+        this.cost = 0; // dust from the previous lot is written off with that lot
+      }
+      this.cost += f.quoteQty;
+      this.spent += f.quoteQty;
+      this.bought += f.qty;
+      this.btc += f.qty - f.fee;
+      this.fees += f.feeUsdt;
+      return null;
+    }
+    const frac = this.btc > 0 ? Math.min(1, f.qty / this.btc) : 1;
+    const part = this.cost * frac;
+    this.realized += f.quoteQty - f.fee - part;
+    this.cost -= part;
+    this.btc -= f.qty;
+    this.sold += f.qty;
+    this.fees += f.feeUsdt;
+    if (!isFlat(this.btc, f.price) || this.spent === 0) return null;
+    this.realized -= this.cost; // sub-lot dust left behind is charged to this trade
+    this.cost = 0;
+    const t: ClosedTrade = {
+      entryTime: this.entryTime,
+      exitTime: f.ts,
+      entryPrice: this.spent / this.bought,
+      exitPrice: f.price,
+      qty: this.sold,
+      netPnl: this.realized,
+      fees: this.fees,
+      returnPct: this.realized / this.spent,
+    };
+    this.spent = 0;
+    return t;
+  }
 }
 
 export function drawdowns(equity: number[]): { max: number; current: number } {

@@ -58,6 +58,9 @@ export interface PortfolioSummary {
   strategyDescription: string;
   version: number;
   status: string;
+  archived: boolean;
+  archivedAt: string | null;
+  archivedNote: string | null;
   role: string;
   mode: string;
   startedAt: string;
@@ -74,6 +77,9 @@ export interface PortfolioSummary {
   currentDrawdown: number;
   maxDrawdown: number;
   closedTrades: number;
+  fills?: number;
+  kind?: 'position' | 'ladder';
+  lots?: { closedLots: number; openLots: number; realizedPnl: number; unrealizedPnl: number | null; deployedUsdt: number; avgHoldHoursClosed: number | null; oldestOpenAgeHours: number | null } | null;
   winRate: number | null;
   avgExposure: number | null;
   fees: number;

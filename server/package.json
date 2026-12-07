@@ -8,7 +8,8 @@
     "start": "node --env-file=../.env dist/main.js",
     "history": "tsc -p tsconfig.json && node --env-file=../.env dist/backtest/fetch-history.js",
     "backtest": "tsc -p tsconfig.json && node --env-file=../.env dist/backtest/run-backtest.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "futures-backtest": "tsc -p tsconfig.json && node --env-file=../.env dist/futures/run-futures-backtest.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

@@ -1,0 +1,185 @@
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Logger, Param, ParseIntPipe, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
+import { config } from '../config';
+import { loadCandles } from '../db/candles';
+import { DbService } from '../db/db.service';
+import { setLivePause } from './accounts';
+import { BinanceSpotRest, loadCredentials } from './binance-spot';
+import { SpotExchange } from './exchange';
+import { LiveAccountRow, LiveEngine } from './live-engine';
+import { preflight } from './preflight';
+
+/**
+ * Runs live accounts on testnet and — only when LIVE_PRODUCTION_ENABLED=true and the account was activated —
+ * production. Simulator accounts are run only by the verification scripts. Paper portfolios are unaffected.
+ */
+@Injectable()
+export class LiveService {
+  private readonly log = new Logger('Live');
+  private engines = new Map<number, LiveEngine>();
+  private exchanges = new Map<string, SpotExchange | { error: string }>();
+  private timer: NodeJS.Timeout | null = null;
+  private busy = false;
+  lastTickAt: number | null = null;
+
+  constructor(private readonly db: DbService) {}
+
+  exchangeFor(env: string): SpotExchange | { error: string } {
+    if (this.exchanges.has(env)) return this.exchanges.get(env)!;
+    let ex: SpotExchange | { error: string };
+    try {
+      if (env === 'testnet') ex = new BinanceSpotRest('testnet', loadCredentials(config.live.testnetKeyFile), { recvWindowMs: config.live.recvWindowMs });
+      else if (env === 'production') ex = new BinanceSpotRest('production', loadCredentials(config.live.productionKeyFile), { recvWindowMs: config.live.recvWindowMs });
+      else ex = { error: 'simulator accounts run only in the verification scripts' };
+    } catch (e) {
+      ex = { error: (e as Error).message }; // e.g. key file permissions; never includes key material
+    }
+    this.exchanges.set(env, ex);
+    return ex;
+  }
+
+  async start() {
+    this.timer = setInterval(() => void this.tick().catch((e) => this.log.error(e)), config.live.cycleMs);
+    void this.tick();
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async tick() {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      this.lastTickAt = Date.now();
+      const accts: LiveAccountRow[] = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE state <> 'disabled' AND environment IN ('testnet','production') ORDER BY id`)).rows;
+      for (const a of accts) {
+        if (a.environment === 'production' && !config.live.productionEnabled) continue; // no private production call at all
+        const ex = this.exchangeFor(a.environment);
+        if ('error' in ex) continue;
+        let e = this.engines.get(a.id);
+        if (!e) {
+          e = new LiveEngine(this.db.pool, ex, a.id, {
+            loadBars: (f, t) => loadCandles(this.db.pool, 'binance', 'BTCUSDT', f, t),
+            recvWindowMs: config.live.recvWindowMs,
+            productionEnabled: config.live.productionEnabled,
+            log: (m) => this.log.log(m),
+          });
+          this.engines.set(a.id, e);
+        }
+        try {
+          await e.cycle(this.engines.size && this.lastTickAt ? 'schedule' : 'startup');
+        } catch (err) {
+          this.log.error(`live cycle ${a.name}: ${(err as Error).message}`);
+          await this.db.event('error', 'live_cycle_error', `[live ${a.name}] cycle failed: ${(err as Error).message}`);
+        }
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+}
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+function localOnly(req: Request) {
+  if (!LOOPBACK.has(req.socket.remoteAddress ?? '')) throw new ForbiddenException('live controls are accepted only from this machine');
+}
+
+/** Time-weighted return: chains the sub-period returns between external cash flows, so deposits are not profit. */
+export function timeWeightedReturn(groups: { equityBefore: number; value: number }[], equityNow: number): number | null {
+  let twr = 1;
+  let prevAfter: number | null = null;
+  for (const g of groups) {
+    if (prevAfter !== null && prevAfter > 0) twr *= g.equityBefore / prevAfter;
+    prevAfter = g.equityBefore + g.value;
+  }
+  if (prevAfter === null || prevAfter <= 0) return null;
+  return twr * (equityNow / prevAfter) - 1;
+}
+
+@Controller('api/live')
+export class LiveController {
+  constructor(private readonly db: DbService, private readonly live: LiveService) {}
+
+  @Get()
+  async overview() {
+    const q = (sql: string, p: unknown[] = []) => this.db.pool.query(sql, p).then((r) => r.rows);
+    const accounts: LiveAccountRow[] = await q(`SELECT * FROM live_accounts ORDER BY (state <> 'disabled') DESC, id`);
+    const out = [];
+    for (const a of accounts) {
+      const [cycle] = await q(`SELECT * FROM live_cycles WHERE account_id=$1 ORDER BY id DESC LIMIT 1`, [a.id]);
+      const flows = await q(`SELECT id, asset, amount, value_usdt, equity_before_usdt, detected_at, cycle_id, source, note FROM live_cash_flows WHERE account_id=$1 ORDER BY id`, [a.id]);
+      const orders = await q(`SELECT id, cycle_id, client_order_id, purpose, symbol, side, price, quantity, status, executed_qty, cumm_quote_qty, reason, last_error, created_at, resolved_at FROM live_orders WHERE account_id=$1 ORDER BY id DESC LIMIT 40`, [a.id]);
+      const fills = await q(`SELECT symbol, side, price, qty, quote_qty, commission, commission_asset, commission_usdt, traded_at FROM live_fills WHERE account_id=$1 ORDER BY id DESC LIMIT 40`, [a.id]);
+      const [fees] = await q(`SELECT COALESCE(sum(commission_usdt),0) usdt, count(*)::int n FROM live_fills WHERE account_id=$1`, [a.id]);
+      const equity = await q(`SELECT ts, equity_usdt, btc_share, net_contributions FROM live_equity WHERE account_id=$1 AND ts > now() - interval '30 days' ORDER BY ts`, [a.id]);
+      const missed = await q(`SELECT started_at, n FROM live_cycles c, jsonb_array_elements_text(c.notes) n WHERE account_id=$1 AND n LIKE 'missed interval%' ORDER BY started_at DESC LIMIT 10`, [a.id]);
+      const groups = Object.values(
+        flows.reduce((m: Record<string, { equityBefore: number; value: number }>, f) => {
+          const k = String(f.cycle_id);
+          m[k] ??= { equityBefore: f.equity_before_usdt ?? 0, value: 0 };
+          m[k].value += f.value_usdt ?? 0;
+          return m;
+        }, {}),
+      );
+      const last = equity[equity.length - 1];
+      const contributions = flows.reduce((s, f) => s + (f.value_usdt ?? 0), 0);
+      // Balances AFTER the last cycle's orders: the ledger (reconciled with Binance), priced and classified as that cycle saw them.
+      const ledger = await q(`SELECT asset, qty FROM live_ledger WHERE account_id=$1 AND qty <> 0 ORDER BY asset`, [a.id]);
+      const seen = new Map<string, { status: string; note: string; priceUsdt: number | null; managed: boolean }>((cycle?.holdings ?? []).map((h: { asset: string; status: string; note: string; priceUsdt: number | null; managed: boolean }) => [h.asset, h]));
+      const nowAssets = ledger.map((l) => {
+        const h = seen.get(l.asset);
+        const px = l.asset === 'USDT' ? 1 : h?.priceUsdt ?? null;
+        return { asset: l.asset, qty: l.qty, priceUsdt: px, valueUsdt: px === null ? null : l.qty * px, status: h?.status ?? 'unpriced', note: h?.note ?? '', managed: h?.managed ?? true };
+      });
+      const managed = nowAssets.filter((x) => x.managed && x.valueUsdt !== null && !['unsupported', 'unmanaged', 'locked'].includes(x.status));
+      const nowEquity = cycle ? managed.reduce((s2, x) => s2 + (x.valueUsdt ?? 0), 0) : null;
+      const nowBtc = managed.find((x) => x.asset === 'BTC')?.valueUsdt ?? 0;
+      const conversions = orders.filter((o) => o.purpose === 'conversion');
+      const ex = a.environment === 'sim' ? null : this.live.exchangeFor(a.environment);
+      out.push({
+        id: a.id, name: a.name, environment: a.environment, strategyId: a.strategy_id, scope: a.scope, allowlist: a.allowlist, state: a.state,
+        activatedAt: a.activated_at, pauseReason: a.pause_reason, limits: a.limits, lastCycleAt: a.last_cycle_at,
+        credentials: a.environment === 'sim' ? 'simulator' : ex && 'error' in ex ? `not usable: ${ex.error}` : ex?.hasCredentials ? 'key file loaded (server only)' : 'no key file configured',
+        productionGate: a.environment !== 'production' ? null : config.live.productionEnabled ? 'LIVE_PRODUCTION_ENABLED=true' : 'LIVE_PRODUCTION_ENABLED is off: no production order can be sent',
+        cycle: cycle && {
+          id: cycle.id, at: cycle.started_at, status: cycle.status, waitingFor: cycle.waiting_for, notes: cycle.notes, targetShare: cycle.target_share, actualShare: cycle.actual_share,
+          equityUsdt: cycle.equity_usdt, asOfDailyClose: cycle.as_of_daily_close, holdings: cycle.holdings, plan: cycle.plan,
+        },
+        now: { assets: nowAssets, equityUsdt: nowEquity, btcShare: nowEquity ? nowBtc / nowEquity : null },
+        performance: {
+          equityUsdt: nowEquity ?? last?.equity_usdt ?? null, netContributionsUsdt: contributions, tradingPnlUsdt: nowEquity !== null ? nowEquity - contributions : null,
+          timeWeightedReturn: nowEquity !== null ? timeWeightedReturn(groups, nowEquity) : null, feesUsdt: Number(fees.usdt), fills: fees.n,
+        },
+        flows, orders, conversions, fills, equity, missedIntervals: missed, preflight: a.last_preflight,
+      });
+    }
+    return { productionEnabled: config.live.productionEnabled, paperMode: config.mode, cycleMs: config.live.cycleMs, lastTickAt: this.live.lastTickAt, accounts: out };
+  }
+
+  @Post(':id/pause')
+  async pause(@Param('id', ParseIntPipe) id: number, @Body() body: { reason?: string }, @Req() req: Request) {
+    localOnly(req);
+    await setLivePause(this.db.pool, id, true, body?.reason || 'paused from the dashboard');
+    return { ok: true };
+  }
+
+  @Post(':id/resume')
+  async resume(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    localOnly(req);
+    await setLivePause(this.db.pool, id, false, '').catch((e) => {
+      throw new BadRequestException((e as Error).message);
+    });
+    return { ok: true };
+  }
+
+  @Post(':id/preflight')
+  async runPreflight(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    localOnly(req);
+    const a: LiveAccountRow = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE id=$1`, [id])).rows[0];
+    if (!a) throw new BadRequestException('no such account');
+    const ex = this.live.exchangeFor(a.environment);
+    if ('error' in ex) return { ok: false, problems: [ex.error] };
+    return preflight(this.db.pool, ex, a);
+  }
+}

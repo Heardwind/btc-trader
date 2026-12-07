@@ -30,8 +30,16 @@ export const countdown = (ms: number) => {
 };
 
 /** Fixed categorical order (validated: dark surface #191919, all checks pass for 5 slots). Color follows portfolio id. */
-export const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
-export const seriesColor = (portfolioId: number) => SERIES[(portfolioId - 1) % SERIES.length];
+export const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263', '#8b6b3e', '#5f6b7a'];
+// Colors follow the portfolios' display order (ids can have gaps), so up to 8 portfolios never share a color.
+let seriesOrder: number[] = [];
+export const setSeriesOrder = (ids: number[]) => {
+  seriesOrder = ids;
+};
+export const seriesColor = (portfolioId: number) => {
+  const i = seriesOrder.indexOf(portfolioId);
+  return SERIES[(i >= 0 ? i : portfolioId - 1) % SERIES.length];
+};
 
 export const ACTION_META: Record<string, { label: string; icon: string; cls: string }> = {
   BUY: { label: 'Buy', icon: '▲', cls: 'a-buy' },
@@ -48,5 +56,10 @@ export function fmtCondValue(v: number | null, unit?: string) {
   if (unit === 'ratio') return `${(v * 100).toFixed(1)}%`;
   if (unit === 'x') return `${v.toFixed(2)}×`;
   if (unit === 'bps') return `${v.toFixed(2)} bps`;
+  if (unit === 'h') return `${v} h`;
+  if (unit === 'days') return `${v} d`;
   return usd(v, 0);
 }
+
+/** Hours as "5h", "3.2d". */
+export const hours = (h: number | null | undefined) => (h === null || h === undefined || !Number.isFinite(h) ? DASH : h < 48 ? `${h.toFixed(h < 10 ? 1 : 0)}h` : `${(h / 24).toFixed(1)}d`);

@@ -1,7 +1,7 @@
 import { Pool, PoolClient } from 'pg';
 import { Bar, HOUR_MS } from '../strategy/types';
 
-export type Venue = 'binance' | 'coinbase' | 'binance_um_premium';
+export type Venue = 'binance' | 'coinbase' | 'binance_um_premium' | 'binance_um' | 'binance_um_mark';
 type Q = Pool | PoolClient;
 
 export interface StoredBar extends Bar {

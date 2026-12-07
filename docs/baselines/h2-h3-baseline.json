@@ -1,0 +1,156 @@
+{
+  "kind": "H2/H3 baseline reproduction",
+  "createdAt": "2026-12-07T09:45:00.535Z",
+  "capital": 10000,
+  "independentRuns": "dev and validation each start from 10,000 USDT in cash",
+  "strategies": {
+    "trend_sma100d@1": {
+      "smaDays": 100
+    },
+    "voltarget_50@1": {
+      "targetVol": 0.5,
+      "volDays": 30,
+      "band": 0.1,
+      "maxExposure": 1
+    }
+  },
+  "costModel": {
+    "decision": "close of the 23:00 UTC hourly bar (= UTC daily close)",
+    "fill": "open of the next 1h bar",
+    "slippageBps": 3,
+    "feeBps": 10,
+    "feeAsset": "BTC on buys, USDT on sells (no BNB discount)",
+    "lotStepBtc": 0.00001,
+    "minNotionalUsdt": 5,
+    "maxExposure": 1,
+    "benchmarks": "buy & hold reported with costs (one buy: next-open + slippage + fee) and without; exposure-matched and cash without costs"
+  },
+  "periods": {
+    "dev": [
+      "2022-01-01T00:00Z",
+      "2024-07-01T00:00Z"
+    ],
+    "validation": [
+      "2024-07-01T00:00Z",
+      "2025-07-01T00:00Z"
+    ]
+  },
+  "source": {
+    "gitHead": "3466939f7c6ea1ebb3cdf4acd8e4f36bde7bbad0",
+    "uncommittedSourceFiles": [
+      "M server/src/backtest/backtest.ts",
+      " M server/src/config.ts",
+      " M server/src/db/candles.ts",
+      " M server/src/engine/metrics.ts",
+      " M server/src/strategy/registry.ts",
+      " M server/src/strategy/types.ts",
+      "?? server/src/backtest/long-history.ts",
+      "?? server/src/backtest/periods.ts",
+      "?? server/src/strategy/daily.ts"
+    ],
+    "files": {
+      "server/src/strategy/daily.ts": "44c6f79d785333682caf36948643e772fe593b3fbbc728eed9e8a4635d4eeb87",
+      "server/src/strategy/types.ts": "ae45588f97e5a78d61da2db9863c2920c1cc928166b1b209ac0778a74a5cf295",
+      "server/src/strategy/registry.ts": "c2f75bb6e52caa09e1441ec1e50ab35bbb818c6bc763855ec78ea17007a3213e",
+      "server/src/backtest/backtest.ts": "810cb5c465c73d5a39e251482b009b7679551fc3e9214bf4b3277ad2fba8b5d8",
+      "server/src/backtest/periods.ts": "1316f6e2e32cff84a2ebd806da7d9c45a7146a83bc66f0d6103a1002e5b29a5d",
+      "server/src/engine/fill-model.ts": "565d8e328bfdc177c6971aa4380a21892ed6352b0593b45f8621baee425e5f17",
+      "server/src/engine/metrics.ts": "00b808206f3b4a83c7ec8c039e1a11273b2b33f008598a9e449df8d45e93e0e8",
+      "server/src/config.ts": "7cde7931652a9615c997214933c457a0a9eee81b91910288c19c45c43fe1abaf",
+      "server/src/db/candles.ts": "a6f76931f500f8dd5c2f39cbab303003fcc5d0daa25b42c23d00ca21b3d87d71",
+      "server/src/backtest/long-history.ts": "0e40a2311b88dda497f11feb1efc9da6398da279229a23381ed44fa833fe7f59"
+    },
+    "combined": "00c28db1fc780e6dd85c8228885606da7aef1a61b34e874f84eb389f5a05426f"
+  },
+  "command": "cd server && pnpm build && node --env-file=../.env dist/backtest/long-history.js baseline ../docs/baselines",
+  "results": {
+    "trend_sma100d@1/dev": {
+      "reported": 18551.98,
+      "reproduced": 18551.98,
+      "match": true,
+      "fills": 28,
+      "roundTrips": 14,
+      "fees": 337.36,
+      "maxDrawdown": 0.3048091010635633,
+      "warmupFrom": "2021-09-22T01:00Z",
+      "data": {
+        "venue": "binance spot",
+        "symbol": "BTCUSDT",
+        "interval": "1h",
+        "from": "2021-09-22T00:00Z",
+        "to": "2024-07-01T00:00Z",
+        "bars": 24309,
+        "missingHours": 3,
+        "firstBar": "2021-09-22T00:00Z",
+        "lastBar": "2024-06-30T23:00Z",
+        "ohlcSha256": "8e6083dac280ae54c7ddba70021467f15dd7b5f469d20042b7227a05ac9b9032"
+      }
+    },
+    "trend_sma100d@1/validation": {
+      "reported": 14058.02,
+      "reproduced": 14058.02,
+      "match": true,
+      "fills": 19,
+      "roundTrips": 9,
+      "fees": 201.57,
+      "maxDrawdown": 0.1814124417928047,
+      "warmupFrom": "2024-03-22T01:00Z",
+      "data": {
+        "venue": "binance spot",
+        "symbol": "BTCUSDT",
+        "interval": "1h",
+        "from": "2024-03-22T00:00Z",
+        "to": "2025-07-01T00:00Z",
+        "bars": 11184,
+        "missingHours": 0,
+        "firstBar": "2024-03-22T00:00Z",
+        "lastBar": "2025-06-30T23:00Z",
+        "ohlcSha256": "5c0501e7c63fc14d11472c2e64f9a758ec63c27ee2769fcd6c33909b5bc7503c"
+      }
+    },
+    "voltarget_50@1/dev": {
+      "reported": 13673.12,
+      "reproduced": 13673.12,
+      "match": true,
+      "fills": 30,
+      "roundTrips": 0,
+      "fees": 31.84,
+      "maxDrawdown": 0.6409916901445656,
+      "warmupFrom": "2021-12-01T01:00Z",
+      "data": {
+        "venue": "binance spot",
+        "symbol": "BTCUSDT",
+        "interval": "1h",
+        "from": "2021-12-01T00:00Z",
+        "to": "2024-07-01T00:00Z",
+        "bars": 22631,
+        "missingHours": 1,
+        "firstBar": "2021-12-01T00:00Z",
+        "lastBar": "2024-06-30T23:00Z",
+        "ohlcSha256": "16166e16fa3138bbebedb15b9135e6768e34739ea385947c154a7855f9bfe437"
+      }
+    },
+    "voltarget_50@1/validation": {
+      "reported": 16947.39,
+      "reproduced": 16947.39,
+      "match": true,
+      "fills": 13,
+      "roundTrips": 0,
+      "fees": 29.7,
+      "maxDrawdown": 0.294424391284858,
+      "warmupFrom": "2024-05-31T01:00Z",
+      "data": {
+        "venue": "binance spot",
+        "symbol": "BTCUSDT",
+        "interval": "1h",
+        "from": "2024-05-31T00:00Z",
+        "to": "2025-07-01T00:00Z",
+        "bars": 9504,
+        "missingHours": 0,
+        "firstBar": "2024-05-31T00:00Z",
+        "lastBar": "2025-06-30T23:00Z",
+        "ohlcSha256": "ee31de5a96fe745b9a049f63a05e7a765a11a7f2d47adeae381f038401d8fcd4"
+      }
+    }
+  }
+}

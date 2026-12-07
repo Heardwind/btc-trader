@@ -56,6 +56,8 @@ export function LinesChart({ series, height = 260, empty }: { series: EquitySeri
 
   useEffect(() => {
     const c = baseChart(el.current!, height);
+    // Multi-year series hold thousands of points: allow sub-pixel spacing so fitContent shows the whole range.
+    c.timeScale().applyOptions({ minBarSpacing: 0.01 });
     chart.current = c;
     c.subscribeCrosshairMove((p) => {
       if (!p.time || !p.point) return setTip(null);

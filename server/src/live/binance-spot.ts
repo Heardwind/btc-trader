@@ -1,0 +1,200 @@
+import { createHmac, createPrivateKey, KeyObject, sign } from 'crypto';
+import { readFileSync, statSync } from 'fs';
+import { RawSymbol } from './filters';
+import { AccountInfo, ApiRestrictions, BookTicker, ExchangeRejected, ExchangeUnknown, NewOrder, OrderState, SpotExchange, Trade } from './exchange';
+
+/**
+ * Binance Spot REST client (docs: github.com/binance/binance-spot-api-docs, rest-api.md, read 2026-12-07).
+ * - testnet:    https://testnet.binance.vision   (separate keys from testnet.binance.vision)
+ * - production: https://api.binance.com
+ * Credentials are read ONLY on the server from a key file outside the repository (see docs/LIVE.md) and are never
+ * logged, returned by the API, or included in error messages.
+ */
+
+export const BASE_URLS = { testnet: 'https://testnet.binance.vision', production: 'https://api.binance.com' } as const;
+
+interface Credentials {
+  apiKey: string;
+  signer: (payload: string) => string;
+  kind: 'HMAC' | 'Ed25519';
+}
+
+/** HMAC-SHA256 hex signature (rest-api.md "SIGNED Endpoint Examples"). */
+export const hmacSignature = (secret: string, payload: string) => createHmac('sha256', secret).update(payload).digest('hex');
+/** Ed25519 signature, base64 (must be URL-encoded when sent). */
+export const ed25519Signature = (key: KeyObject, payload: string) => sign(null, Buffer.from(payload), key).toString('base64');
+
+/**
+ * Key file: JSON {"apiKey": "...", "secretKey": "..."} (HMAC) or {"apiKey": "...", "privateKeyFile": "/path/key.pem"}
+ * (Ed25519, recommended by Binance). The file must not be readable by group/others (chmod 600).
+ */
+export function loadCredentials(path: string | undefined): Credentials | null {
+  if (!path) return null;
+  const st = statSync(path);
+  if ((st.mode & 0o077) !== 0) throw new Error(`Key file ${path} is readable by group/others; run: chmod 600 ${path}`);
+  const j = JSON.parse(readFileSync(path, 'utf8')) as { apiKey?: string; secretKey?: string; privateKeyFile?: string };
+  if (!j.apiKey) throw new Error(`Key file ${path} has no apiKey`);
+  if (j.secretKey) {
+    const secret = j.secretKey;
+    return { apiKey: j.apiKey, kind: 'HMAC', signer: (p) => hmacSignature(secret, p) };
+  }
+  if (j.privateKeyFile) {
+    const kst = statSync(j.privateKeyFile);
+    if ((kst.mode & 0o077) !== 0) throw new Error(`Private key ${j.privateKeyFile} is readable by group/others; chmod 600 it`);
+    const key = createPrivateKey(readFileSync(j.privateKeyFile));
+    return { apiKey: j.apiKey, kind: 'Ed25519', signer: (p) => encodeURIComponent(ed25519Signature(key, p)) };
+  }
+  throw new Error(`Key file ${path} needs secretKey (HMAC) or privateKeyFile (Ed25519)`);
+}
+
+const num = (x: unknown) => Number(x);
+
+function parseOrder(o: Record<string, unknown>): OrderState {
+  return {
+    symbol: String(o.symbol),
+    orderId: num(o.orderId),
+    clientOrderId: String(o.clientOrderId ?? o.origClientOrderId),
+    status: String(o.status),
+    side: o.side as 'BUY' | 'SELL',
+    type: String(o.type),
+    price: num(o.price),
+    origQty: num(o.origQty),
+    executedQty: num(o.executedQty),
+    cummulativeQuoteQty: num(o.cummulativeQuoteQty),
+    time: o.transactTime !== undefined ? num(o.transactTime) : o.time !== undefined ? num(o.time) : undefined,
+    fills: Array.isArray(o.fills)
+      ? (o.fills as Record<string, unknown>[]).map((f) => ({ tradeId: num(f.tradeId), price: num(f.price), qty: num(f.qty), commission: num(f.commission), commissionAsset: String(f.commissionAsset) }))
+      : undefined,
+  };
+}
+
+export class BinanceSpotRest implements SpotExchange {
+  readonly hasCredentials: boolean;
+  private offsetMs = 0; // serverTime - localTime, refreshed by serverTime()
+  private allCache: { at: number; symbols: RawSymbol[] } | null = null;
+  readonly recvWindowMs: number;
+
+  constructor(readonly environment: 'testnet' | 'production', private readonly creds: Credentials | null, opts: { recvWindowMs?: number; timeoutMs?: number; baseUrl?: string } = {}) {
+    this.hasCredentials = !!creds;
+    this.recvWindowMs = opts.recvWindowMs ?? 5000;
+    this.timeoutMs = opts.timeoutMs ?? 10_000;
+    this.base = opts.baseUrl ?? BASE_URLS[environment];
+  }
+  private readonly timeoutMs: number;
+  private readonly base: string;
+
+  private async request(method: 'GET' | 'POST', path: string, params: Record<string, string | number | boolean | undefined>, signed: boolean): Promise<unknown> {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined) q.set(k, String(v));
+    const headers: Record<string, string> = {};
+    let url: string;
+    if (signed) {
+      if (!this.creds) throw new ExchangeRejected(-1, 'no API key configured for this environment');
+      q.set('recvWindow', String(this.recvWindowMs));
+      q.set('timestamp', String(Date.now() + this.offsetMs));
+      const payload = q.toString();
+      q.set('signature', '__SIG__');
+      headers['X-MBX-APIKEY'] = this.creds.apiKey;
+      url = `${this.base}${path}?${q.toString().replace('signature=__SIG__', `signature=${this.creds.signer(payload)}`)}`;
+    } else {
+      url = `${this.base}${path}${q.toString() ? `?${q.toString()}` : ''}`;
+    }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(url, { method, headers, signal: ctl.signal });
+    } catch (e) {
+      // Network failure or timeout: Binance may or may not have received it.
+      throw new ExchangeUnknown(`${method} ${path}: ${(e as Error).name === 'AbortError' ? `no response within ${this.timeoutMs} ms` : (e as Error).message}`);
+    } finally {
+      clearTimeout(timer);
+    }
+    const text = await res.text();
+    if (res.status >= 500) throw new ExchangeUnknown(`${method} ${path}: HTTP ${res.status} (execution status unknown per Binance docs)`);
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new ExchangeUnknown(`${method} ${path}: HTTP ${res.status}, unparseable body`);
+    }
+    if (res.status >= 400) {
+      const b = body as { code?: number; msg?: string };
+      throw new ExchangeRejected(b.code ?? -res.status, b.msg ?? `HTTP ${res.status}`, res.status);
+    }
+    return body;
+  }
+
+  async serverTime() {
+    const t0 = Date.now();
+    const r = (await this.request('GET', '/api/v3/time', {}, false)) as { serverTime: number };
+    const t1 = Date.now();
+    this.offsetMs = r.serverTime - (t0 + t1) / 2;
+    return r.serverTime;
+  }
+
+  async exchangeInfo(symbols: string[]) {
+    const r = (await this.request('GET', '/api/v3/exchangeInfo', { symbols: JSON.stringify(symbols) }, false)) as { symbols: RawSymbol[] };
+    return r.symbols;
+  }
+
+  async allSymbols() {
+    if (this.allCache && Date.now() - this.allCache.at < 3_600_000) return this.allCache.symbols;
+    const r = (await this.request('GET', '/api/v3/exchangeInfo', { permissions: 'SPOT', showPermissionSets: false }, false)) as { symbols: RawSymbol[] };
+    this.allCache = { at: Date.now(), symbols: r.symbols };
+    return r.symbols;
+  }
+
+  async bookTickers(symbols: string[]): Promise<BookTicker[]> {
+    const r = (await this.request('GET', '/api/v3/ticker/bookTicker', { symbols: JSON.stringify(symbols) }, false)) as { symbol: string; bidPrice: string; askPrice: string }[];
+    return r.map((x) => ({ symbol: x.symbol, bid: num(x.bidPrice), ask: num(x.askPrice) }));
+  }
+
+  async avgPrice(symbol: string) {
+    return num(((await this.request('GET', '/api/v3/avgPrice', { symbol }, false)) as { price: string }).price);
+  }
+
+  async account(): Promise<AccountInfo> {
+    const a = (await this.request('GET', '/api/v3/account', { omitZeroBalances: true }, true)) as Record<string, unknown>;
+    const cr = a.commissionRates as { maker: string; taker: string } | undefined;
+    return {
+      canTrade: !!a.canTrade,
+      canWithdraw: !!a.canWithdraw,
+      canDeposit: !!a.canDeposit,
+      accountType: String(a.accountType),
+      permissions: (a.permissions as string[]) ?? [],
+      takerCommission: cr ? num(cr.taker) : num(a.takerCommission) / 10_000,
+      makerCommission: cr ? num(cr.maker) : num(a.makerCommission) / 10_000,
+      balances: ((a.balances as { asset: string; free: string; locked: string }[]) ?? []).map((b) => ({ asset: b.asset, free: num(b.free), locked: num(b.locked) })),
+      uid: a.uid !== undefined ? num(a.uid) : undefined,
+    };
+  }
+
+  async apiRestrictions(): Promise<ApiRestrictions | null> {
+    if (this.environment !== 'production') return null; // SAPI wallet endpoints do not exist on the spot testnet
+    return (await this.request('GET', '/sapi/v1/account/apiRestrictions', {}, true)) as ApiRestrictions;
+  }
+
+  async openOrders(symbol?: string) {
+    return ((await this.request('GET', '/api/v3/openOrders', { symbol }, true)) as Record<string, unknown>[]).map(parseOrder);
+  }
+
+  async queryOrder(symbol: string, clientOrderId: string) {
+    try {
+      return parseOrder((await this.request('GET', '/api/v3/order', { symbol, origClientOrderId: clientOrderId }, true)) as Record<string, unknown>);
+    } catch (e) {
+      if (e instanceof ExchangeRejected && e.code === -2013) return null; // "Order does not exist."
+      throw e;
+    }
+  }
+
+  async newOrder(o: NewOrder) {
+    const r = await this.request('POST', '/api/v3/order', { ...o, newOrderRespType: 'FULL' }, true);
+    return parseOrder(r as Record<string, unknown>);
+  }
+
+  async myTrades(symbol: string, orderId: number): Promise<Trade[]> {
+    const r = (await this.request('GET', '/api/v3/myTrades', { symbol, orderId }, true)) as Record<string, unknown>[];
+    return r.map((t) => ({ symbol: String(t.symbol), id: num(t.id), orderId: num(t.orderId), price: num(t.price), qty: num(t.qty), quoteQty: num(t.quoteQty), commission: num(t.commission), commissionAsset: String(t.commissionAsset), time: num(t.time), isBuyer: !!t.isBuyer }));
+  }
+}

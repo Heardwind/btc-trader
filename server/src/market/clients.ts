@@ -64,6 +64,62 @@ export async function binancePremiumKlines(symbol: string, startTime?: number, l
   return rows.map((k) => ({ ...parseKline(k), volume: null, quoteVolume: null, takerBuyBase: null }));
 }
 
+/** Binance USD-M perpetual klines (contract last price). */
+export async function binanceUmKlines(symbol: string, startTime?: number, limit = 1500, endTime?: number) {
+  const q = new URLSearchParams({ symbol, interval: '1h', limit: String(limit) });
+  if (startTime !== undefined) q.set('startTime', String(startTime));
+  if (endTime !== undefined) q.set('endTime', String(endTime));
+  return (await getJson<RawKline[]>(`${BINANCE_UM}/fapi/v1/klines?${q}`)).map(parseKline);
+}
+
+/** Binance USD-M mark-price klines (the price used for unrealized P&L and liquidation). */
+export async function binanceMarkKlines(symbol: string, startTime?: number, limit = 1500, endTime?: number) {
+  const q = new URLSearchParams({ symbol, interval: '1h', limit: String(limit) });
+  if (startTime !== undefined) q.set('startTime', String(startTime));
+  if (endTime !== undefined) q.set('endTime', String(endTime));
+  const rows = await getJson<RawKline[]>(`${BINANCE_UM}/fapi/v1/markPriceKlines?${q}`);
+  return rows.map((k) => ({ ...parseKline(k), volume: null, quoteVolume: null, takerBuyBase: null }));
+}
+
+export interface FundingRow {
+  fundingTime: number;
+  fundingRate: number;
+  markPrice: number | null;
+}
+
+/** Settled funding history (actual settlement timestamps), ascending, max 1000 per call. */
+export async function binanceFundingHistory(symbol: string, startTime: number, limit = 1000): Promise<FundingRow[]> {
+  const q = new URLSearchParams({ symbol, startTime: String(startTime), limit: String(limit) });
+  const rows = await getJson<{ fundingTime: number; fundingRate: string; markPrice?: string }[]>(`${BINANCE_UM}/fapi/v1/fundingRate?${q}`);
+  return rows.map((r) => ({ fundingTime: r.fundingTime, fundingRate: +r.fundingRate, markPrice: r.markPrice ? +r.markPrice || null : null }));
+}
+
+export interface PremiumIndex {
+  markPrice: number;
+  indexPrice: number;
+  lastFundingRate: number;
+  nextFundingTime: number;
+  time: number;
+}
+
+export async function binancePremiumIndex(symbol: string): Promise<PremiumIndex> {
+  const r = await getJson<Record<string, string | number>>(`${BINANCE_UM}/fapi/v1/premiumIndex?symbol=${symbol}`, 5_000);
+  return { markPrice: +r.markPrice, indexPrice: +r.indexPrice, lastFundingRate: +r.lastFundingRate, nextFundingTime: +r.nextFundingTime, time: +r.time };
+}
+
+/** Public USD-M exchange rules (no key). Returns the raw symbol entry. */
+export async function binanceUmSymbolInfo(symbol: string): Promise<Record<string, unknown>> {
+  const r = await getJson<{ symbols: Record<string, unknown>[] }>(`${BINANCE_UM}/fapi/v1/exchangeInfo`, 15_000);
+  const s = r.symbols.find((x) => x.symbol === symbol);
+  if (!s) throw new Error(`${symbol} not in USD-M exchangeInfo`);
+  return s;
+}
+
+export async function binanceUmDepth(symbol: string, limit = 50): Promise<Book> {
+  const r = await getJson<{ bids: [string, string][]; asks: [string, string][] }>(`${BINANCE_UM}/fapi/v1/depth?symbol=${symbol}&limit=${limit}`, 5_000);
+  return { bids: r.bids.map(([p, q]) => [+p, +q]), asks: r.asks.map(([p, q]) => [+p, +q]), ts: Date.now() };
+}
+
 export interface Book {
   bids: [number, number][];
   asks: [number, number][];

@@ -20,6 +20,11 @@ export class ApiController {
     return this.r.feed(pid ? Number(pid) : null, Math.min(Number(limit) || 100, 500));
   }
 
+  @Get('backtests')
+  backtests() {
+    return this.r.backtests();
+  }
+
   @Get('comparison')
   comparison() {
     return this.r.comparison();

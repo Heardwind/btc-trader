@@ -1,0 +1,2026 @@
+{
+  "label": "historical replay (backtest rules on stored Binance spot 1h bars); not decisions recorded by the paper bot",
+  "capital": 1000,
+  "peak": {
+    "time": "2025-10-06T18:00Z",
+    "high": 126199.63
+  },
+  "recentHigh": {
+    "time": "2026-09-21T20:00Z",
+    "high": 87395.67
+  },
+  "trough": {
+    "time": "2026-12-05T13:00Z",
+    "low": 40832.87
+  },
+  "first42kTouch": {
+    "time": "2026-12-04T23:00Z",
+    "low": 42000
+  },
+  "peakToTrough": -0.6764422367957814,
+  "recentHighToTrough": -0.532781543982671,
+  "lastClose": "2026-12-07T09:00Z",
+  "lastPrice": 48578.07,
+  "trend_sma100d@1": {
+    "fillsInWindow": [
+      {
+        "time": "2026-11-06T00:00Z",
+        "side": "SELL",
+        "qty": 0.30961,
+        "price": 76065.18,
+        "quote": 23550.54,
+        "fee": 23.5505,
+        "btcAfter": 0.000008059999999865397,
+        "usdtAfter": 23527.43
+      }
+    ],
+    "peakToTrough": {
+      "ret": -0.09492709952122325,
+      "maxDD": 0.18107520267682176
+    },
+    "recentHighToTrough": {
+      "ret": -0.1214207828390863,
+      "maxDD": 0.13134281984419383
+    },
+    "troughToNow": {
+      "ret": 0.0000022442192588734144,
+      "maxDD": 5.177143774792725e-7
+    },
+    "daily": [
+      {
+        "date": "2026-08-22",
+        "close": 77074.93,
+        "equity": 23864.231097418306,
+        "btcShareAfterClose": 0.9999815290012605,
+        "sma": 66172.28439999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-23",
+        "close": 77734,
+        "equity": 24068.29107222251,
+        "btcShareAfterClose": 0.9999816856052971,
+        "sma": 66158.4923,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-24",
+        "close": 78992.75,
+        "equity": 24458.02280524751,
+        "btcShareAfterClose": 0.9999819774400396,
+        "sma": 66166.93929999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-25",
+        "close": 78539.14,
+        "equity": 24317.576957050907,
+        "btcShareAfterClose": 0.9999818733509799,
+        "sma": 66177.754,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-26",
+        "close": 79023.75,
+        "equity": 24467.620965107508,
+        "btcShareAfterClose": 0.9999819845099306,
+        "sma": 66197.97279999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-27",
+        "close": 80249.58,
+        "equity": 24847.16007159731,
+        "btcShareAfterClose": 0.9999822596956252,
+        "sma": 66232.12499999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-28",
+        "close": 77845.87,
+        "equity": 24102.928044594708,
+        "btcShareAfterClose": 0.9999817119238914,
+        "sma": 66235.06139999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-29",
+        "close": 78230,
+        "equity": 24221.861629982508,
+        "btcShareAfterClose": 0.99998180172155,
+        "sma": 66241.2062,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-30",
+        "close": 77682,
+        "equity": 24052.19093310251,
+        "btcShareAfterClose": 0.999981673345944,
+        "sma": 66262.6312,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-08-31",
+        "close": 78581.29,
+        "equity": 24330.627358279908,
+        "btcShareAfterClose": 0.9999818830737067,
+        "sma": 66280.924,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-01",
+        "close": 77439,
+        "equity": 23976.95374452251,
+        "btcShareAfterClose": 0.9999816158388085,
+        "sma": 66284.6644,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-02",
+        "close": 77340.01,
+        "equity": 23946.30465276311,
+        "btcShareAfterClose": 0.9999815923087545,
+        "sma": 66284.84439999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-03",
+        "close": 81270.37,
+        "equity": 25163.215091064707,
+        "btcShareAfterClose": 0.9999824825174,
+        "sma": 66338.24799999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-04",
+        "close": 79660.77,
+        "equity": 24664.85386168871,
+        "btcShareAfterClose": 0.9999821285710837,
+        "sma": 66390.3627,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-05",
+        "close": 79831.75,
+        "equity": 24717.79235758751,
+        "btcShareAfterClose": 0.9999821668466122,
+        "sma": 66452.5051,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-06",
+        "close": 80341.83,
+        "equity": 24875.72233763231,
+        "btcShareAfterClose": 0.9999822800650153,
+        "sma": 66521.3156,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-07",
+        "close": 79112.01,
+        "equity": 24494.947855083108,
+        "btcShareAfterClose": 0.9999820046082512,
+        "sma": 66573.5919,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-08",
+        "close": 78455.8,
+        "equity": 24291.77338793051,
+        "btcShareAfterClose": 0.999981854096221,
+        "sma": 66621.406,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-09",
+        "close": 78306.43,
+        "equity": 24245.525738308308,
+        "btcShareAfterClose": 0.9999818194834265,
+        "sma": 66690.3813,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-10",
+        "close": 76568.72,
+        "equity": 23707.49933926571,
+        "btcShareAfterClose": 0.9999814068883347,
+        "sma": 66788.46019999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-11",
+        "close": 77225.7,
+        "equity": 23910.912212324507,
+        "btcShareAfterClose": 0.9999815650620685,
+        "sma": 66919.2897,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-12",
+        "close": 77278.73,
+        "equity": 23927.33125804631,
+        "btcShareAfterClose": 0.9999815777122084,
+        "sma": 67053.2171,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-13",
+        "close": 76842.01,
+        "equity": 23792.11485888311,
+        "btcShareAfterClose": 0.9999814730138479,
+        "sma": 67211.0725,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-14",
+        "close": 78189.21,
+        "equity": 24209.23230931511,
+        "btcShareAfterClose": 0.9999817922279861,
+        "sma": 67384.11839999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-15",
+        "close": 75644.48,
+        "equity": 23421.337943491308,
+        "btcShareAfterClose": 0.9999811797181022,
+        "sma": 67507.24309999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-16",
+        "close": 76206.01,
+        "equity": 23595.197772723106,
+        "btcShareAfterClose": 0.9999813183942442,
+        "sma": 67638.44329999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-17",
+        "close": 76417.01,
+        "equity": 23660.527183383107,
+        "btcShareAfterClose": 0.9999813699762856,
+        "sma": 67785.31339999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-18",
+        "close": 80883.87,
+        "equity": 25043.547710874707,
+        "btcShareAfterClose": 0.9999823988123564,
+        "sma": 67979.0422,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-19",
+        "close": 81249.99,
+        "equity": 25156.90507500191,
+        "btcShareAfterClose": 0.9999824781235527,
+        "sma": 68155.2822,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-20",
+        "close": 81178,
+        "equity": 25134.61567086251,
+        "btcShareAfterClose": 0.9999824625851339,
+        "sma": 68331.26209999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-21",
+        "close": 86620,
+        "equity": 26819.55715338251,
+        "btcShareAfterClose": 0.9999835643750566,
+        "sma": 68552.882,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-22",
+        "close": 86208.56,
+        "equity": 26692.167898776108,
+        "btcShareAfterClose": 0.9999834859354927,
+        "sma": 68757.50309999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-23",
+        "close": 84397.6,
+        "equity": 26131.46197683851,
+        "btcShareAfterClose": 0.9999831315912248,
+        "sma": 68938.19169999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-24",
+        "close": 84410.24,
+        "equity": 26135.37554911691,
+        "btcShareAfterClose": 0.9999831341171398,
+        "sma": 69125.54399999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-25",
+        "close": 84099.99,
+        "equity": 26039.31654600191,
+        "btcShareAfterClose": 0.999983071898921,
+        "sma": 69321.44989999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-26",
+        "close": 84433.1,
+        "equity": 26142.45341796851,
+        "btcShareAfterClose": 0.9999831386834482,
+        "sma": 69536.20079999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-27",
+        "close": 84472,
+        "equity": 26154.497560502507,
+        "btcShareAfterClose": 0.9999831464480822,
+        "sma": 69745.48169999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-28",
+        "close": 83500.01,
+        "equity": 25853.551902363106,
+        "btcShareAfterClose": 0.9999829502660144,
+        "sma": 69937.50169999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-29",
+        "close": 83663.66,
+        "equity": 25904.22089788211,
+        "btcShareAfterClose": 0.9999829836155174,
+        "sma": 70141.01839999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-09-30",
+        "close": 83623.6,
+        "equity": 25891.81759839851,
+        "btcShareAfterClose": 0.9999829754639339,
+        "sma": 70337.05429999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-01",
+        "close": 84880.05,
+        "equity": 26280.83720988551,
+        "btcShareAfterClose": 0.9999832274680217,
+        "sma": 70558.50909999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-02",
+        "close": 84518.01,
+        "equity": 26168.74308744311,
+        "btcShareAfterClose": 0.9999831556226814,
+        "sma": 70792.90929999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-03",
+        "close": 84753.56,
+        "equity": 26241.673621476108,
+        "btcShareAfterClose": 0.999983202436366,
+        "sma": 71042.50489999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-04",
+        "close": 86530,
+        "equity": 26791.691527982508,
+        "btcShareAfterClose": 0.9999835472806164,
+        "sma": 71306.83219999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-05",
+        "close": 85766.87,
+        "equity": 26555.412697854706,
+        "btcShareAfterClose": 0.9999834008912784,
+        "sma": 71564.21089999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-06",
+        "close": 85549.93,
+        "equity": 26488.244155918306,
+        "btcShareAfterClose": 0.9999833587994763,
+        "sma": 71823.94009999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-07",
+        "close": 83321.81,
+        "equity": 25798.377964071107,
+        "btcShareAfterClose": 0.999982913802444,
+        "sma": 72054.55609999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-08",
+        "close": 81754.45,
+        "equity": 25313.095001549507,
+        "btcShareAfterClose": 0.9999825862391583,
+        "sma": 72285.85349999995,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-09",
+        "close": 82635.55,
+        "equity": 25585.89947421551,
+        "btcShareAfterClose": 0.9999827719098574,
+        "sma": 72511.96899999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-10",
+        "close": 82988.36,
+        "equity": 25695.135821964108,
+        "btcShareAfterClose": 0.9999828451507097,
+        "sma": 72726.25259999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-11",
+        "close": 83773.12,
+        "equity": 25938.111690729707,
+        "btcShareAfterClose": 0.9999830058491622,
+        "sma": 72938.15119999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-12",
+        "close": 81850,
+        "equity": 25342.67900718251,
+        "btcShareAfterClose": 0.9999826065672696,
+        "sma": 73125.21109999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-13",
+        "close": 83169,
+        "equity": 25751.06522832251,
+        "btcShareAfterClose": 0.9999828824097717,
+        "sma": 73320.40109999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-14",
+        "close": 81682.01,
+        "equity": 25290.66626928311,
+        "btcShareAfterClose": 0.9999825707959678,
+        "sma": 73496.80099999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-15",
+        "close": 82245.93,
+        "equity": 25465.266085678308,
+        "btcShareAfterClose": 0.999982690297402,
+        "sma": 73685.62039999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-16",
+        "close": 81615.64,
+        "equity": 25270.11691864091,
+        "btcShareAfterClose": 0.9999825566227517,
+        "sma": 73878.87679999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-17",
+        "close": 81491.04,
+        "equity": 25231.538508364905,
+        "btcShareAfterClose": 0.9999825299522511,
+        "sma": 74061.48719999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-18",
+        "close": 82116,
+        "equity": 25425.037411142508,
+        "btcShareAfterClose": 0.999982662909187,
+        "sma": 74241.02999999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-19",
+        "close": 81938.4,
+        "equity": 25370.049243686506,
+        "btcShareAfterClose": 0.9999826253320092,
+        "sma": 74422.22399999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-20",
+        "close": 83028.15,
+        "equity": 25707.455524571506,
+        "btcShareAfterClose": 0.9999828533717738,
+        "sma": 74614.70549999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-21",
+        "close": 84093.42,
+        "equity": 26037.282355347706,
+        "btcShareAfterClose": 0.9999830705763949,
+        "sma": 74832.29449999999,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-22",
+        "close": 81416.09,
+        "equity": 25208.332634767907,
+        "btcShareAfterClose": 0.999982513869961,
+        "sma": 74996.01559999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-23",
+        "close": 81189.43,
+        "equity": 25138.154605288306,
+        "btcShareAfterClose": 0.9999824650540408,
+        "sma": 75160.34709999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-24",
+        "close": 80888.16,
+        "equity": 25044.87597235211,
+        "btcShareAfterClose": 0.9999823997458399,
+        "sma": 75330.9267,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-25",
+        "close": 80154.09,
+        "equity": 24817.59464304791,
+        "btcShareAfterClose": 0.9999822385614375,
+        "sma": 75493.15089999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-26",
+        "close": 80150.56,
+        "equity": 24816.501691296107,
+        "btcShareAfterClose": 0.9999822377792001,
+        "sma": 75646.31429999998,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-27",
+        "close": 80909.77,
+        "equity": 25051.56681862871,
+        "btcShareAfterClose": 0.9999824044465677,
+        "sma": 75808.18659999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-28",
+        "close": 81343.5,
+        "equity": 25185.857459792507,
+        "btcShareAfterClose": 0.9999824982658135,
+        "sma": 75969.06649999997,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-29",
+        "close": 77991.89,
+        "equity": 24148.13847371591,
+        "btcShareAfterClose": 0.9999817461630428,
+        "sma": 76083.42379999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-30",
+        "close": 77368.77,
+        "equity": 23955.20926816871,
+        "btcShareAfterClose": 0.99998159915125,
+        "sma": 76195.96659999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-10-31",
+        "close": 77582.02,
+        "equity": 24021.23531946371,
+        "btcShareAfterClose": 0.9999816497288063,
+        "sma": 76320.79709999995,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-11-01",
+        "close": 78354,
+        "equity": 24260.25426942251,
+        "btcShareAfterClose": 0.999981830520916,
+        "sma": 76462.93719999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-11-02",
+        "close": 76816,
+        "equity": 23784.06169314251,
+        "btcShareAfterClose": 0.999981466740702,
+        "sma": 76587.34719999995,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-11-03",
+        "close": 77453.86,
+        "equity": 23981.55466889411,
+        "btcShareAfterClose": 0.9999816193658583,
+        "sma": 76707.88589999995,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-11-04",
+        "close": 80504.01,
+        "equity": 24925.936194603106,
+        "btcShareAfterClose": 0.9999823157622214,
+        "sma": 76875.36739999996,
+        "vol": null,
+        "target": 1
+      },
+      {
+        "date": "2026-11-05",
+        "close": 76088.01,
+        "equity": 23528.04501751681,
+        "btcShareAfterClose": 0.00002606546188317706,
+        "sma": 76997.09749999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-06",
+        "close": 75844,
+        "equity": 23528.043050796212,
+        "btcShareAfterClose": 0.000025981873574015928,
+        "sma": 77115.69469999995,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-07",
+        "close": 75867.59,
+        "equity": 23528.043240931613,
+        "btcShareAfterClose": 0.00002598995458857272,
+        "sma": 77226.57039999995,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-08",
+        "close": 74851.44,
+        "equity": 23528.03505076261,
+        "btcShareAfterClose": 0.00002564186108564855,
+        "sma": 77346.20599999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-09",
+        "close": 75368.41,
+        "equity": 23528.039217540812,
+        "btcShareAfterClose": 0.000025818954948739194,
+        "sma": 77471.65369999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-10",
+        "close": 73796.06,
+        "equity": 23528.02654439981,
+        "btcShareAfterClose": 0.000025280328652623073,
+        "sma": 77573.91429999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-11",
+        "close": 74015.19,
+        "equity": 23528.02831058761,
+        "btcShareAfterClose": 0.000025355394150116025,
+        "sma": 77678.86619999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-12",
+        "close": 71460,
+        "equity": 23528.007715756212,
+        "btcShareAfterClose": 0.000024480083777117597,
+        "sma": 77752.40059999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-13",
+        "close": 68314,
+        "equity": 23527.98235899621,
+        "btcShareAfterClose": 0.000023402382388316948,
+        "sma": 77788.88829999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-14",
+        "close": 64150,
+        "equity": 23527.948797156212,
+        "btcShareAfterClose": 0.000021975948878886552,
+        "sma": 77787.15219999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-15",
+        "close": 65351.05,
+        "equity": 23527.958477619213,
+        "btcShareAfterClose": 0.000022387384927266464,
+        "sma": 77791.43079999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-16",
+        "close": 64882.87,
+        "equity": 23527.954704088414,
+        "btcShareAfterClose": 0.00002222700352701688,
+        "sma": 77790.63349999998,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-17",
+        "close": 64947.35,
+        "equity": 23527.955223797213,
+        "btcShareAfterClose": 0.000022249092027419004,
+        "sma": 77791.09109999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-18",
+        "close": 63068.22,
+        "equity": 23527.94007800941,
+        "btcShareAfterClose": 0.000021605370104908828,
+        "sma": 77782.07319999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-19",
+        "close": 61986.73,
+        "equity": 23527.93136120001,
+        "btcShareAfterClose": 0.000021234890399908678,
+        "sma": 77765.94049999998,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-20",
+        "close": 58951.51,
+        "equity": 23527.906897326815,
+        "btcShareAfterClose": 0.00002019513136742522,
+        "sma": 77720.65569999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-21",
+        "close": 60215.77,
+        "equity": 23527.917087262413,
+        "btcShareAfterClose": 0.000020628222396050882,
+        "sma": 77687.90479999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-22",
+        "close": 61271.08,
+        "equity": 23527.925593061012,
+        "btcShareAfterClose": 0.0000209897342134319,
+        "sma": 77670.17999999998,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-23",
+        "close": 61270.93,
+        "equity": 23527.925591852014,
+        "btcShareAfterClose": 0.000020989682828764826,
+        "sma": 77652.02919999998,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-24",
+        "close": 59832,
+        "equity": 23527.913994076214,
+        "btcShareAfterClose": 0.000020496756325841926,
+        "sma": 77621.34919999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-25",
+        "close": 60458.01,
+        "equity": 23527.919039716813,
+        "btcShareAfterClose": 0.000020711205260834123,
+        "sma": 77580.60829999998,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-26",
+        "close": 60577.18,
+        "equity": 23527.92000022701,
+        "btcShareAfterClose": 0.000020752028687072006,
+        "sma": 77539.12589999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-27",
+        "close": 59923.1,
+        "equity": 23527.914728342213,
+        "btcShareAfterClose": 0.000020527963976770378,
+        "sma": 77445.00899999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-28",
+        "close": 59373.34,
+        "equity": 23527.910297276612,
+        "btcShareAfterClose": 0.000020339635536922327,
+        "sma": 77308.49089999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-29",
+        "close": 60013.02,
+        "equity": 23527.915453097412,
+        "btcShareAfterClose": 0.000020558767399355096,
+        "sma": 77125.24079999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-11-30",
+        "close": 59612.76,
+        "equity": 23527.912227001812,
+        "btcShareAfterClose": 0.000020421652416764557,
+        "sma": 76950.61909999995,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-12-01",
+        "close": 59696.32,
+        "equity": 23527.912900495412,
+        "btcShareAfterClose": 0.000020450277133669317,
+        "sma": 76770.24229999995,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-12-02",
+        "close": 58934.83,
+        "equity": 23527.906762886014,
+        "btcShareAfterClose": 0.000020189417383333776,
+        "sma": 76569.66309999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-12-03",
+        "close": 52853.16,
+        "equity": 23527.857744625813,
+        "btcShareAfterClose": 0.0000181060457869434,
+        "sma": 76312.80329999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-12-04",
+        "close": 45500,
+        "equity": 23527.798478156215,
+        "btcShareAfterClose": 0.000015587093723807464,
+        "sma": 75977.56579999997,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-12-05",
+        "close": 43078.71,
+        "equity": 23527.778962558816,
+        "btcShareAfterClose": 0.000014757636203006875,
+        "sma": 75605.85709999996,
+        "vol": null,
+        "target": 0
+      },
+      {
+        "date": "2026-12-06",
+        "close": 46428.74,
+        "equity": 23527.805963800616,
+        "btcShareAfterClose": 0.00001590525036501537,
+        "sma": 75291.68579999996,
+        "vol": null,
+        "target": 0
+      }
+    ]
+  },
+  "voltarget_50@1": {
+    "fillsInWindow": [
+      {
+        "time": "2026-11-26T00:00Z",
+        "side": "SELL",
+        "qty": 0.00863,
+        "price": 60439.86,
+        "quote": 521.6,
+        "fee": 0.5216,
+        "btcAfter": 0.07622451999999992,
+        "usdtAfter": 521.37
+      },
+      {
+        "time": "2026-12-04T00:00Z",
+        "side": "SELL",
+        "qty": 0.01132,
+        "price": 52837.3,
+        "quote": 598.12,
+        "fee": 0.5981,
+        "btcAfter": 0.06490451999999992,
+        "usdtAfter": 1118.89
+      }
+    ],
+    "peakToTrough": {
+      "ret": -0.6314767076827815,
+      "maxDD": 0.6393180338987887
+    },
+    "recentHighToTrough": {
+      "ret": -0.47386491849504353,
+      "maxDD": 0.48609257355461266
+    },
+    "troughToNow": {
+      "ret": 0.11185529607233935,
+      "maxDD": 0.02451325212283706
+    },
+    "daily": [
+      {
+        "date": "2026-08-22",
+        "close": 77074.93,
+        "equity": 6540.455600925159,
+        "btcShareAfterClose": 0.9999542215772365,
+        "sma": null,
+        "vol": 0.3556473892660686,
+        "target": 1
+      },
+      {
+        "date": "2026-08-23",
+        "close": 77734,
+        "equity": 6596.380669421559,
+        "btcShareAfterClose": 0.9999546096933196,
+        "sma": null,
+        "vol": 0.3567364568645977,
+        "target": 1
+      },
+      {
+        "date": "2026-08-24",
+        "close": 78992.75,
+        "equity": 6703.191296471559,
+        "btcShareAfterClose": 0.9999553329558529,
+        "sma": null,
+        "vol": 0.36856409845163357,
+        "target": 1
+      },
+      {
+        "date": "2026-08-25",
+        "close": 78539.14,
+        "equity": 6664.700437654359,
+        "btcShareAfterClose": 0.9999550749888361,
+        "sma": null,
+        "vol": 0.37845600195306955,
+        "target": 1
+      },
+      {
+        "date": "2026-08-26",
+        "close": 79023.75,
+        "equity": 6705.821786591559,
+        "btcShareAfterClose": 0.999955350477377,
+        "sma": null,
+        "vol": 0.3750086700970365,
+        "target": 1
+      },
+      {
+        "date": "2026-08-27",
+        "close": 80249.58,
+        "equity": 6809.8390028431595,
+        "btcShareAfterClose": 0.9999560324786767,
+        "sma": null,
+        "vol": 0.3751442621286159,
+        "target": 1
+      },
+      {
+        "date": "2026-08-28",
+        "close": 77845.87,
+        "equity": 6605.873344573959,
+        "btcShareAfterClose": 0.9999546749194319,
+        "sma": null,
+        "vol": 0.37384374870497034,
+        "target": 1
+      },
+      {
+        "date": "2026-08-29",
+        "close": 78230,
+        "equity": 6638.468511341559,
+        "btcShareAfterClose": 0.9999548974675327,
+        "sma": null,
+        "vol": 0.3714171559551857,
+        "target": 1
+      },
+      {
+        "date": "2026-08-30",
+        "close": 77682,
+        "equity": 6591.968234381559,
+        "btcShareAfterClose": 0.9999545793106217,
+        "sma": null,
+        "vol": 0.3709531513773847,
+        "target": 1
+      },
+      {
+        "date": "2026-08-31",
+        "close": 78581.29,
+        "equity": 6668.277055672359,
+        "btcShareAfterClose": 0.9999550990849562,
+        "sma": null,
+        "vol": 0.37448444800085035,
+        "target": 1
+      },
+      {
+        "date": "2026-09-01",
+        "close": 77439,
+        "equity": 6571.34858602156,
+        "btcShareAfterClose": 0.9999544367890935,
+        "sma": null,
+        "vol": 0.3767437456214013,
+        "target": 1
+      },
+      {
+        "date": "2026-09-02",
+        "close": 77340.01,
+        "equity": 6562.948837086759,
+        "btcShareAfterClose": 0.999954378473915,
+        "sma": null,
+        "vol": 0.37499080070027796,
+        "target": 1
+      },
+      {
+        "date": "2026-09-03",
+        "close": 81270.37,
+        "equity": 6896.457648313959,
+        "btcShareAfterClose": 0.9999565847052452,
+        "sma": null,
+        "vol": 0.38469937499225415,
+        "target": 1
+      },
+      {
+        "date": "2026-09-04",
+        "close": 79660.77,
+        "equity": 6759.87581292196,
+        "btcShareAfterClose": 0.999955707508562,
+        "sma": null,
+        "vol": 0.39399363040446184,
+        "target": 1
+      },
+      {
+        "date": "2026-09-05",
+        "close": 79831.75,
+        "equity": 6774.384238751559,
+        "btcShareAfterClose": 0.9999558023680067,
+        "sma": null,
+        "vol": 0.3928872334575759,
+        "target": 1
+      },
+      {
+        "date": "2026-09-06",
+        "close": 80341.83,
+        "equity": 6817.666832313159,
+        "btcShareAfterClose": 0.9999560829607944,
+        "sma": null,
+        "vol": 0.39241639746792517,
+        "target": 1
+      },
+      {
+        "date": "2026-09-07",
+        "close": 79112.01,
+        "equity": 6713.311046526759,
+        "btcShareAfterClose": 0.9999554002876538,
+        "sma": null,
+        "vol": 0.39417853329534064,
+        "target": 1
+      },
+      {
+        "date": "2026-09-08",
+        "close": 78455.8,
+        "equity": 6657.628661957559,
+        "btcShareAfterClose": 0.9999550272692023,
+        "sma": null,
+        "vol": 0.39737188244676425,
+        "target": 1
+      },
+      {
+        "date": "2026-09-09",
+        "close": 78306.43,
+        "equity": 6644.953942305158,
+        "btcShareAfterClose": 0.9999549414873052,
+        "sma": null,
+        "vol": 0.40040106907318507,
+        "target": 1
+      },
+      {
+        "date": "2026-09-10",
+        "close": 76568.72,
+        "equity": 6497.50139435596,
+        "btcShareAfterClose": 0.9999539189415448,
+        "sma": null,
+        "vol": 0.40260445056629074,
+        "target": 1
+      },
+      {
+        "date": "2026-09-11",
+        "close": 77225.7,
+        "equity": 6553.249116905559,
+        "btcShareAfterClose": 0.9999543109477109,
+        "sma": null,
+        "vol": 0.4118147996029565,
+        "target": 1
+      },
+      {
+        "date": "2026-09-12",
+        "close": 77278.73,
+        "equity": 6557.748952101159,
+        "btcShareAfterClose": 0.9999543422988967,
+        "sma": null,
+        "vol": 0.41015665611486146,
+        "target": 1
+      },
+      {
+        "date": "2026-09-13",
+        "close": 76842.01,
+        "equity": 6520.691286126759,
+        "btcShareAfterClose": 0.9999540828221384,
+        "sma": null,
+        "vol": 0.4102615083298476,
+        "target": 1
+      },
+      {
+        "date": "2026-09-14",
+        "close": 78189.21,
+        "equity": 6635.00729547076,
+        "btcShareAfterClose": 0.9999548739393596,
+        "sma": null,
+        "vol": 0.41366437595274536,
+        "target": 1
+      },
+      {
+        "date": "2026-09-15",
+        "close": 75644.48,
+        "equity": 6419.0754527911595,
+        "btcShareAfterClose": 0.999953355939844,
+        "sma": null,
+        "vol": 0.42102225412803507,
+        "target": 1
+      },
+      {
+        "date": "2026-09-16",
+        "close": 76206.01,
+        "equity": 6466.723811406759,
+        "btcShareAfterClose": 0.9999536996243696,
+        "sma": null,
+        "vol": 0.4221348960676059,
+        "target": 1
+      },
+      {
+        "date": "2026-09-17",
+        "close": 76417.01,
+        "equity": 6484.6281151267585,
+        "btcShareAfterClose": 0.9999538274614597,
+        "sma": null,
+        "vol": 0.421299034806121,
+        "target": 1
+      },
+      {
+        "date": "2026-09-18",
+        "close": 80883.87,
+        "equity": 6863.661376333958,
+        "btcShareAfterClose": 0.9999563772562269,
+        "sma": null,
+        "vol": 0.4051020100175422,
+        "target": 1
+      },
+      {
+        "date": "2026-09-19",
+        "close": 81249.99,
+        "equity": 6894.7283131963595,
+        "btcShareAfterClose": 0.999956573815825,
+        "sma": null,
+        "vol": 0.39365656602182186,
+        "target": 1
+      },
+      {
+        "date": "2026-09-20",
+        "close": 81178,
+        "equity": 6888.619636301559,
+        "btcShareAfterClose": 0.9999565353064368,
+        "sma": null,
+        "vol": 0.34922612236134004,
+        "target": 1
+      },
+      {
+        "date": "2026-09-21",
+        "close": 86620,
+        "equity": 7350.397934141559,
+        "btcShareAfterClose": 0.9999592659140024,
+        "sma": null,
+        "vol": 0.3595076136757203,
+        "target": 1
+      },
+      {
+        "date": "2026-09-22",
+        "close": 86208.56,
+        "equity": 7315.485390432758,
+        "btcShareAfterClose": 0.9999590715139753,
+        "sma": null,
+        "vol": 0.35897196828442013,
+        "target": 1
+      },
+      {
+        "date": "2026-09-23",
+        "close": 84397.6,
+        "equity": 7161.817248893559,
+        "btcShareAfterClose": 0.9999581933284305,
+        "sma": null,
+        "vol": 0.3541832221240811,
+        "target": 1
+      },
+      {
+        "date": "2026-09-24",
+        "close": 84410.24,
+        "equity": 7162.88981002636,
+        "btcShareAfterClose": 0.9999581995885032,
+        "sma": null,
+        "vol": 0.34964359938167794,
+        "target": 1
+      },
+      {
+        "date": "2026-09-25",
+        "close": 84099.99,
+        "equity": 7136.563695196359,
+        "btcShareAfterClose": 0.9999580453907015,
+        "sma": null,
+        "vol": 0.3478468680171944,
+        "target": 1
+      },
+      {
+        "date": "2026-09-26",
+        "close": 84433.1,
+        "equity": 7164.829584353559,
+        "btcShareAfterClose": 0.999958210905362,
+        "sma": null,
+        "vol": 0.34389540755540265,
+        "target": 1
+      },
+      {
+        "date": "2026-09-27",
+        "close": 84472,
+        "equity": 7168.130425181559,
+        "btcShareAfterClose": 0.9999582301487548,
+        "sma": null,
+        "vol": 0.3378017682911571,
+        "target": 1
+      },
+      {
+        "date": "2026-09-28",
+        "close": 83500.01,
+        "equity": 7085.652680286758,
+        "btcShareAfterClose": 0.9999577439432787,
+        "sma": null,
+        "vol": 0.3429502675678756,
+        "target": 1
+      },
+      {
+        "date": "2026-09-29",
+        "close": 83663.66,
+        "equity": 7099.539122484759,
+        "btcShareAfterClose": 0.9999578265946,
+        "sma": null,
+        "vol": 0.3432069325740967,
+        "target": 1
+      },
+      {
+        "date": "2026-09-30",
+        "close": 83623.6,
+        "equity": 7096.1398504135595,
+        "btcShareAfterClose": 0.9999578063922249,
+        "sma": null,
+        "vol": 0.3487921218745522,
+        "target": 1
+      },
+      {
+        "date": "2026-10-01",
+        "close": 84880.05,
+        "equity": 7202.755312067559,
+        "btcShareAfterClose": 0.9999584309436329,
+        "sma": null,
+        "vol": 0.3480775081839506,
+        "target": 1
+      },
+      {
+        "date": "2026-10-02",
+        "close": 84518.01,
+        "equity": 7172.034581646758,
+        "btcShareAfterClose": 0.9999582528865195,
+        "sma": null,
+        "vol": 0.3526933971039724,
+        "target": 1
+      },
+      {
+        "date": "2026-10-03",
+        "close": 84753.56,
+        "equity": 7192.022063832758,
+        "btcShareAfterClose": 0.9999583689066985,
+        "sma": null,
+        "vol": 0.3382244400423628,
+        "target": 1
+      },
+      {
+        "date": "2026-10-04",
+        "close": 86530,
+        "equity": 7342.7610273415585,
+        "btcShareAfterClose": 0.999959223548138,
+        "sma": null,
+        "vol": 0.32724560871380537,
+        "target": 1
+      },
+      {
+        "date": "2026-10-05",
+        "close": 85766.87,
+        "equity": 7278.005997493959,
+        "btcShareAfterClose": 0.9999588607454201,
+        "sma": null,
+        "vol": 0.33201305482901083,
+        "target": 1
+      },
+      {
+        "date": "2026-10-06",
+        "close": 85549.93,
+        "equity": 7259.597657925158,
+        "btcShareAfterClose": 0.9999587564276047,
+        "sma": null,
+        "vol": 0.33436039844658877,
+        "target": 1
+      },
+      {
+        "date": "2026-10-07",
+        "close": 83321.81,
+        "equity": 7070.531604822759,
+        "btcShareAfterClose": 0.9999576535742573,
+        "sma": null,
+        "vol": 0.33838786028330803,
+        "target": 1
+      },
+      {
+        "date": "2026-10-08",
+        "close": 81754.45,
+        "equity": 6937.534024355558,
+        "btcShareAfterClose": 0.999956841762431,
+        "sma": null,
+        "vol": 0.34600677177227873,
+        "target": 1
+      },
+      {
+        "date": "2026-10-09",
+        "close": 82635.55,
+        "equity": 7012.299341927559,
+        "btcShareAfterClose": 0.9999573019166801,
+        "sma": null,
+        "vol": 0.3425520313751266,
+        "target": 1
+      },
+      {
+        "date": "2026-10-10",
+        "close": 82988.36,
+        "equity": 7042.236865128759,
+        "btcShareAfterClose": 0.9999574834321395,
+        "sma": null,
+        "vol": 0.33827156921991636,
+        "target": 1
+      },
+      {
+        "date": "2026-10-11",
+        "close": 83773.12,
+        "equity": 7108.8272982439585,
+        "btcShareAfterClose": 0.9999578816970783,
+        "sma": null,
+        "vol": 0.3266017058381386,
+        "target": 1
+      },
+      {
+        "date": "2026-10-12",
+        "close": 81850,
+        "equity": 6945.641873741559,
+        "btcShareAfterClose": 0.9999568921422947,
+        "sma": null,
+        "vol": 0.33253138154451156,
+        "target": 1
+      },
+      {
+        "date": "2026-10-13",
+        "close": 83169,
+        "equity": 7057.564985621559,
+        "btcShareAfterClose": 0.9999575757726389,
+        "sma": null,
+        "vol": 0.3359144560452434,
+        "target": 1
+      },
+      {
+        "date": "2026-10-14",
+        "close": 81682.01,
+        "equity": 6931.387162926759,
+        "btcShareAfterClose": 0.9999568034890379,
+        "sma": null,
+        "vol": 0.33580622744516314,
+        "target": 1
+      },
+      {
+        "date": "2026-10-15",
+        "close": 82245.93,
+        "equity": 6979.238323845158,
+        "btcShareAfterClose": 0.9999570996536195,
+        "sma": null,
+        "vol": 0.343623214562224,
+        "target": 1
+      },
+      {
+        "date": "2026-10-16",
+        "close": 81615.64,
+        "equity": 6925.755368434359,
+        "btcShareAfterClose": 0.9999567683630683,
+        "sma": null,
+        "vol": 0.3433859575945721,
+        "target": 1
+      },
+      {
+        "date": "2026-10-17",
+        "close": 81491.04,
+        "equity": 6915.1824952423585,
+        "btcShareAfterClose": 0.9999567022646515,
+        "sma": null,
+        "vol": 0.34367680587495525,
+        "target": 1
+      },
+      {
+        "date": "2026-10-18",
+        "close": 82116,
+        "equity": 6968.213176061559,
+        "btcShareAfterClose": 0.9999570317764396,
+        "sma": null,
+        "vol": 0.3305986841396802,
+        "target": 1
+      },
+      {
+        "date": "2026-10-19",
+        "close": 81938.4,
+        "equity": 6953.143013309558,
+        "btcShareAfterClose": 0.9999569386476026,
+        "sma": null,
+        "vol": 0.3296885155578269,
+        "target": 1
+      },
+      {
+        "date": "2026-10-20",
+        "close": 83028.15,
+        "equity": 7045.613226479559,
+        "btcShareAfterClose": 0.9999575038067035,
+        "sma": null,
+        "vol": 0.3331927435534397,
+        "target": 1
+      },
+      {
+        "date": "2026-10-21",
+        "close": 84093.42,
+        "equity": 7136.006200999958,
+        "btcShareAfterClose": 0.9999580421130346,
+        "sma": null,
+        "vol": 0.31801336743918823,
+        "target": 1
+      },
+      {
+        "date": "2026-10-22",
+        "close": 81416.09,
+        "equity": 6908.822648968358,
+        "btcShareAfterClose": 0.9999566624073625,
+        "sma": null,
+        "vol": 0.3179101631813892,
+        "target": 1
+      },
+      {
+        "date": "2026-10-23",
+        "close": 81189.43,
+        "equity": 6889.589523465158,
+        "btcShareAfterClose": 0.9999565414252118,
+        "sma": null,
+        "vol": 0.31315406626580305,
+        "target": 1
+      },
+      {
+        "date": "2026-10-24",
+        "close": 80888.16,
+        "equity": 6864.025402224759,
+        "btcShareAfterClose": 0.9999563795697102,
+        "sma": null,
+        "vol": 0.3082820146263516,
+        "target": 1
+      },
+      {
+        "date": "2026-10-25",
+        "close": 80154.09,
+        "equity": 6801.7362447283585,
+        "btcShareAfterClose": 0.99995598010114,
+        "sma": null,
+        "vol": 0.3076675512632164,
+        "target": 1
+      },
+      {
+        "date": "2026-10-26",
+        "close": 80150.56,
+        "equity": 6801.436708272759,
+        "btcShareAfterClose": 0.9999559781624959,
+        "sma": null,
+        "vol": 0.31247561210096814,
+        "target": 1
+      },
+      {
+        "date": "2026-10-27",
+        "close": 80909.77,
+        "equity": 6865.859108401959,
+        "btcShareAfterClose": 0.9999563912196802,
+        "sma": null,
+        "vol": 0.3124920378663159,
+        "target": 1
+      },
+      {
+        "date": "2026-10-28",
+        "close": 81343.5,
+        "equity": 6902.663059361559,
+        "btcShareAfterClose": 0.9999566237350729,
+        "sma": null,
+        "vol": 0.3096387320744558,
+        "target": 1
+      },
+      {
+        "date": "2026-10-29",
+        "close": 77991.89,
+        "equity": 6618.2638015843595,
+        "btcShareAfterClose": 0.9999547597752912,
+        "sma": null,
+        "vol": 0.3289132657309231,
+        "target": 1
+      },
+      {
+        "date": "2026-10-30",
+        "close": 77368.77,
+        "equity": 6565.389253081959,
+        "btcShareAfterClose": 0.9999543954318588,
+        "sma": null,
+        "vol": 0.32831968021357083,
+        "target": 1
+      },
+      {
+        "date": "2026-10-31",
+        "close": 77582.02,
+        "equity": 6583.484479471959,
+        "btcShareAfterClose": 0.9999545207796116,
+        "sma": null,
+        "vol": 0.3251979153807477,
+        "target": 1
+      },
+      {
+        "date": "2026-11-01",
+        "close": 78354,
+        "equity": 6648.990471821559,
+        "btcShareAfterClose": 0.9999549688418363,
+        "sma": null,
+        "vol": 0.3178410318921376,
+        "target": 1
+      },
+      {
+        "date": "2026-11-02",
+        "close": 76816,
+        "equity": 6518.484220061559,
+        "btcShareAfterClose": 0.999954067275235,
+        "sma": null,
+        "vol": 0.3196489211039234,
+        "target": 1
+      },
+      {
+        "date": "2026-11-03",
+        "close": 77453.86,
+        "equity": 6572.60952418876,
+        "btcShareAfterClose": 0.9999544455302778,
+        "sma": null,
+        "vol": 0.32162908973108634,
+        "target": 1
+      },
+      {
+        "date": "2026-11-04",
+        "close": 80504.01,
+        "equity": 6831.428538366758,
+        "btcShareAfterClose": 0.9999561714303408,
+        "sma": null,
+        "vol": 0.33030175340007706,
+        "target": 1
+      },
+      {
+        "date": "2026-11-05",
+        "close": 76088.01,
+        "equity": 6456.710978046759,
+        "btcShareAfterClose": 0.9999536278234253,
+        "sma": null,
+        "vol": 0.35177232650771134,
+        "target": 1
+      },
+      {
+        "date": "2026-11-06",
+        "close": 75844,
+        "equity": 6436.00562662156,
+        "btcShareAfterClose": 0.999953478638936,
+        "sma": null,
+        "vol": 0.348581374832932,
+        "target": 1
+      },
+      {
+        "date": "2026-11-07",
+        "close": 75867.59,
+        "equity": 6438.007344748359,
+        "btcShareAfterClose": 0.9999534931034507,
+        "sma": null,
+        "vol": 0.3373858783481161,
+        "target": 1
+      },
+      {
+        "date": "2026-11-08",
+        "close": 74851.44,
+        "equity": 6351.782424250359,
+        "btcShareAfterClose": 0.9999528617761807,
+        "sma": null,
+        "vol": 0.34375399986533933,
+        "target": 1
+      },
+      {
+        "date": "2026-11-09",
+        "close": 75368.41,
+        "equity": 6395.64966545476,
+        "btcShareAfterClose": 0.9999531850934265,
+        "sma": null,
+        "vol": 0.3513113195469522,
+        "target": 1
+      },
+      {
+        "date": "2026-11-10",
+        "close": 73796.06,
+        "equity": 6262.228660932759,
+        "btcShareAfterClose": 0.9999521876702725,
+        "sma": null,
+        "vol": 0.35899476999329427,
+        "target": 1
+      },
+      {
+        "date": "2026-11-11",
+        "close": 74015.19,
+        "equity": 6280.82283190036,
+        "btcShareAfterClose": 0.9999523292171139,
+        "sma": null,
+        "vol": 0.3579008231773624,
+        "target": 1
+      },
+      {
+        "date": "2026-11-12",
+        "close": 71460,
+        "equity": 6064.00341094156,
+        "btcShareAfterClose": 0.9999506247405756,
+        "sma": null,
+        "vol": 0.3571595984641556,
+        "target": 1
+      },
+      {
+        "date": "2026-11-13",
+        "close": 68314,
+        "equity": 5797.05109102156,
+        "btcShareAfterClose": 0.9999483510259157,
+        "sma": null,
+        "vol": 0.3696313197217161,
+        "target": 1
+      },
+      {
+        "date": "2026-11-14",
+        "close": 64150,
+        "equity": 5443.71686974156,
+        "btcShareAfterClose": 0.9999449986564823,
+        "sma": null,
+        "vol": 0.37403896986294305,
+        "target": 1
+      },
+      {
+        "date": "2026-11-15",
+        "close": 65351.05,
+        "equity": 5545.631390987561,
+        "btcShareAfterClose": 0.9999460094405026,
+        "sma": null,
+        "vol": 0.40544776508318187,
+        "target": 1
+      },
+      {
+        "date": "2026-11-16",
+        "close": 64882.87,
+        "equity": 5505.904201813961,
+        "btcShareAfterClose": 0.9999456198781179,
+        "sma": null,
+        "vol": 0.4163526629348555,
+        "target": 1
+      },
+      {
+        "date": "2026-11-17",
+        "close": 64947.35,
+        "equity": 5511.37562126356,
+        "btcShareAfterClose": 0.9999456738639968,
+        "sma": null,
+        "vol": 0.4237680119391607,
+        "target": 1
+      },
+      {
+        "date": "2026-11-18",
+        "close": 63068.22,
+        "equity": 5351.922947095961,
+        "btcShareAfterClose": 0.9999440552966615,
+        "sma": null,
+        "vol": 0.42940228704688216,
+        "target": 1
+      },
+      {
+        "date": "2026-11-19",
+        "close": 61986.73,
+        "equity": 5260.153632261161,
+        "btcShareAfterClose": 0.9999430792781927,
+        "sma": null,
+        "vol": 0.4332185239553537,
+        "target": 1
+      },
+      {
+        "date": "2026-11-20",
+        "close": 58951.51,
+        "equity": 5002.601496066761,
+        "btcShareAfterClose": 0.9999401487922233,
+        "sma": null,
+        "vol": 0.4604744283603503,
+        "target": 1
+      },
+      {
+        "date": "2026-11-21",
+        "close": 60215.77,
+        "equity": 5109.8796715219605,
+        "btcShareAfterClose": 0.9999414053244279,
+        "sma": null,
+        "vol": 0.5072523417878585,
+        "target": 0.9857026943191688
+      },
+      {
+        "date": "2026-11-22",
+        "close": 61271.08,
+        "equity": 5199.427495023161,
+        "btcShareAfterClose": 0.9999424144789302,
+        "sma": null,
+        "vol": 0.5159958128317239,
+        "target": 0.9690001111754362
+      },
+      {
+        "date": "2026-11-23",
+        "close": 61270.93,
+        "equity": 5199.414766845161,
+        "btcShareAfterClose": 0.9999424143379607,
+        "sma": null,
+        "vol": 0.5406557607692982,
+        "target": 0.9248028714029622
+      },
+      {
+        "date": "2026-11-24",
+        "close": 59832,
+        "equity": 5077.315052381561,
+        "btcShareAfterClose": 0.999941029512946,
+        "sma": null,
+        "vol": 0.5500060556508458,
+        "target": 0.9090808998608725
+      },
+      {
+        "date": "2026-11-25",
+        "close": 60458.01,
+        "equity": 5129.7566223705235,
+        "btcShareAfterClose": 0.8983628525977916,
+        "sma": null,
+        "vol": 0.5566454844581766,
+        "target": 0.8982377724426998
+      },
+      {
+        "date": "2026-11-26",
+        "close": 60577.18,
+        "equity": 5138.840298418923,
+        "btcShareAfterClose": 0.8985425116001873,
+        "sma": null,
+        "vol": 0.5576247562449067,
+        "target": 0.8966603336750025
+      },
+      {
+        "date": "2026-11-27",
+        "close": 59923.1,
+        "equity": 5088.983364377322,
+        "btcShareAfterClose": 0.8975485293163026,
+        "sma": null,
+        "vol": 0.5745800655881113,
+        "target": 0.870200743021297
+      },
+      {
+        "date": "2026-11-28",
+        "close": 59373.34,
+        "equity": 5047.078172262123,
+        "btcShareAfterClose": 0.8966978889229993,
+        "sma": null,
+        "vol": 0.5628026393968738,
+        "target": 0.8884109010857232
+      },
+      {
+        "date": "2026-11-29",
+        "close": 60013.02,
+        "equity": 5095.837473215723,
+        "btcShareAfterClose": 0.8976863307148775,
+        "sma": null,
+        "vol": 0.565593356558042,
+        "target": 0.884027356761729
+      },
+      {
+        "date": "2026-11-30",
+        "close": 59612.76,
+        "equity": 5065.327846840522,
+        "btcShareAfterClose": 0.8970700721197086,
+        "sma": null,
+        "vol": 0.5722148232391228,
+        "target": 0.8737977062000281
+      },
+      {
+        "date": "2026-12-01",
+        "close": 59696.32,
+        "equity": 5071.697167731723,
+        "btcShareAfterClose": 0.8971993372785488,
+        "sma": null,
+        "vol": 0.57732653967616,
+        "target": 0.8660609995176477
+      },
+      {
+        "date": "2026-12-02",
+        "close": 58934.83,
+        "equity": 5013.652957996923,
+        "btcShareAfterClose": 0.8960091904379378,
+        "sma": null,
+        "vol": 0.5797889256037282,
+        "target": 0.8623828050516059
+      },
+      {
+        "date": "2026-12-03",
+        "close": 52853.16,
+        "equity": 4549.302973835295,
+        "btcShareAfterClose": 0.7540515547134875,
+        "sma": null,
+        "vol": 0.6632064798347608,
+        "target": 0.7539130198555599
+      },
+      {
+        "date": "2026-12-04",
+        "close": 45500,
+        "equity": 4072.0496535520956,
+        "btcShareAfterClose": 0.7252258472398354,
+        "sma": null,
+        "vol": 0.6941133736368624,
+        "target": 0.7203434179350415
+      },
+      {
+        "date": "2026-12-05",
+        "close": 43078.71,
+        "equity": 3914.8969883212953,
+        "btcShareAfterClose": 0.7141958021143541,
+        "sma": null,
+        "vol": 0.7516655970096184,
+        "target": 0.6651894166623697
+      },
+      {
+        "date": "2026-12-06",
+        "close": 46428.74,
+        "equity": 4132.329077456896,
+        "btcShareAfterClose": 0.7292340535859053,
+        "sma": null,
+        "vol": 0.7726202673557003,
+        "target": 0.6471484390530609
+      }
+    ]
+  },
+  "btc": {
+    "peakToTrough": {
+      "ret": -0.6764422367957814
+    },
+    "recentHighToTrough": {
+      "ret": -0.532781543982671
+    },
+    "closeAtPeakBar": 126011.18,
+    "closeAtTroughBar": 42256.06
+  }
+}

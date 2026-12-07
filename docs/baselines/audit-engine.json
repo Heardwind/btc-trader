@@ -1,0 +1,475 @@
+[
+  {
+    "strategy": "trend_sma100d@1",
+    "date": "2026-08-19",
+    "dailyCloseBar": "2026-08-19T23:00Z",
+    "present": true,
+    "close": 69334.79,
+    "nextOpen": 69334.78,
+    "account": {
+      "usdt": 21495.122284287798,
+      "btc": 0.000007979999999907506
+    },
+    "exposure": 0.00002573967132317555,
+    "signal": "ENTER",
+    "action": "BUY",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "sma": {
+        "value": 69334.79,
+        "threshold": 66296.984,
+        "met": true
+      },
+      "sma_history": {
+        "value": 100,
+        "threshold": 100,
+        "met": true
+      }
+    },
+    "plan": {
+      "side": "BUY",
+      "budgetUsdt": 21495.122284287798,
+      "stopPrice": null
+    },
+    "fill": {
+      "ts": 1787184000000,
+      "side": "BUY",
+      "qty": 0.30992,
+      "price": 69355.580434,
+      "quoteQty": 21494.681488105278,
+      "feeUsdt": 21.49468148810528,
+      "btcAfter": 0.30961805999999986,
+      "usdtAfter": 0.4407961825199891
+    }
+  },
+  {
+    "strategy": "trend_sma100d@1",
+    "date": "2026-11-05",
+    "dailyCloseBar": "2026-11-05T23:00Z",
+    "present": true,
+    "close": 76088.01,
+    "nextOpen": 76088.01,
+    "account": {
+      "usdt": 0.4407961825199891,
+      "btc": 0.30961805999999986
+    },
+    "exposure": 0.9999812894226857,
+    "signal": "EXIT",
+    "action": "SELL",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "sma": {
+        "value": 76088.01,
+        "threshold": 76997.09749999996,
+        "met": true
+      },
+      "sma_history": {
+        "value": 100,
+        "threshold": 100,
+        "met": true
+      }
+    },
+    "plan": {
+      "side": "SELL",
+      "qty": 0.30961
+    },
+    "fill": {
+      "ts": 1793923200000,
+      "side": "SELL",
+      "qty": 0.30961,
+      "price": 76065.183597,
+      "quoteQty": 23550.541493467168,
+      "feeUsdt": 23.55054149346717,
+      "btcAfter": 0.000008059999999865397,
+      "usdtAfter": 23527.43174815622
+    }
+  },
+  {
+    "strategy": "trend_sma100d@1",
+    "date": "2026-12-03",
+    "dailyCloseBar": "2026-12-03T23:00Z",
+    "present": true,
+    "close": 52853.16,
+    "nextOpen": 52853.16,
+    "account": {
+      "usdt": 23527.43174815622,
+      "btc": 0.000008059999999865397
+    },
+    "exposure": 0.0000181060457869434,
+    "signal": "NONE",
+    "action": "STAY_CASH",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "sma": {
+        "value": 52853.16,
+        "threshold": 76312.80329999997,
+        "met": false
+      },
+      "sma_history": {
+        "value": 100,
+        "threshold": 100,
+        "met": true
+      }
+    },
+    "plan": null,
+    "fill": null
+  },
+  {
+    "strategy": "trend_sma100d@1",
+    "date": "2020-03-12",
+    "dailyCloseBar": "2020-03-12T23:00Z",
+    "present": true,
+    "close": 4800,
+    "nextOpen": 4800.01,
+    "account": {
+      "usdt": 1883.4172327107763,
+      "btc": 0.000009609999999993235
+    },
+    "exposure": 0.00002449105247397001,
+    "signal": "NONE",
+    "action": "STAY_CASH",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "sma": {
+        "value": 4800,
+        "threshold": 8403.650000000001,
+        "met": false
+      },
+      "sma_history": {
+        "value": 100,
+        "threshold": 100,
+        "met": true
+      }
+    },
+    "plan": null,
+    "fill": null
+  },
+  {
+    "strategy": "trend_sma100d@1",
+    "date": "2018-02-08",
+    "dailyCloseBar": "2018-02-08T23:00Z",
+    "present": false,
+    "note": "daily-close bar missing in Binance data: no decision possible",
+    "account": {
+      "usdt": 946.9840486006219,
+      "btc": 0.000005150000000009314
+    },
+    "fill": null
+  },
+  {
+    "strategy": "trend_sma100d@1",
+    "date": "2018-02-09",
+    "dailyCloseBar": "2018-02-09T23:00Z",
+    "present": true,
+    "close": 8683.92,
+    "nextOpen": 8683.93,
+    "account": {
+      "usdt": 946.9840486006219,
+      "btc": 0.000005150000000009314
+    },
+    "exposure": 0.000047223684622420975,
+    "signal": "NONE",
+    "action": "SKIP",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "sma": {
+        "value": 8683.92,
+        "threshold": null,
+        "met": null
+      },
+      "sma_history": {
+        "value": 99,
+        "threshold": 100,
+        "met": false
+      }
+    },
+    "plan": null,
+    "fill": null
+  },
+  {
+    "strategy": "voltarget_50@1",
+    "date": "2026-08-19",
+    "dailyCloseBar": "2026-08-19T23:00Z",
+    "present": true,
+    "close": 69334.79,
+    "nextOpen": 69334.78,
+    "account": {
+      "usdt": 0.29941174156522266,
+      "btc": 0.08485451999999992
+    },
+    "exposure": 0.9999491113956127,
+    "signal": "NONE",
+    "action": "HOLD",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "realized_vol": {
+        "value": 0.28571082429626327,
+        "threshold": 0.5,
+        "met": true
+      },
+      "target_exposure": {
+        "value": 1,
+        "threshold": null,
+        "met": true
+      },
+      "current_exposure": {
+        "value": 0.9999491113956127,
+        "threshold": null,
+        "met": true
+      },
+      "band": {
+        "value": 0.00005088860438728915,
+        "threshold": 0.1,
+        "met": false
+      }
+    },
+    "plan": null,
+    "fill": null
+  },
+  {
+    "strategy": "voltarget_50@1",
+    "date": "2026-11-05",
+    "dailyCloseBar": "2026-11-05T23:00Z",
+    "present": true,
+    "close": 76088.01,
+    "nextOpen": 76088.01,
+    "account": {
+      "usdt": 0.29941174156522266,
+      "btc": 0.08485451999999992
+    },
+    "exposure": 0.9999536278234253,
+    "signal": "NONE",
+    "action": "HOLD",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "realized_vol": {
+        "value": 0.35177232650771134,
+        "threshold": 0.5,
+        "met": true
+      },
+      "target_exposure": {
+        "value": 1,
+        "threshold": null,
+        "met": true
+      },
+      "current_exposure": {
+        "value": 0.9999536278234253,
+        "threshold": null,
+        "met": true
+      },
+      "band": {
+        "value": 0.00004637217657466053,
+        "threshold": 0.1,
+        "met": false
+      }
+    },
+    "plan": null,
+    "fill": null
+  },
+  {
+    "strategy": "voltarget_50@1",
+    "date": "2026-12-03",
+    "dailyCloseBar": "2026-12-03T23:00Z",
+    "present": true,
+    "close": 52853.16,
+    "nextOpen": 52853.16,
+    "account": {
+      "usdt": 521.3738299653273,
+      "btc": 0.07622451999999992
+    },
+    "exposure": 0.8854143743978822,
+    "signal": "REBALANCE",
+    "action": "SELL",
+    "targetExposure": 0.7539130198555599,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "realized_vol": {
+        "value": 0.6632064798347608,
+        "threshold": 0.5,
+        "met": true
+      },
+      "target_exposure": {
+        "value": 0.7539130198555599,
+        "threshold": null,
+        "met": true
+      },
+      "current_exposure": {
+        "value": 0.8854143743978822,
+        "threshold": null,
+        "met": true
+      },
+      "band": {
+        "value": 0.13150135454232226,
+        "threshold": 0.1,
+        "met": true
+      }
+    },
+    "plan": {
+      "side": "SELL",
+      "qty": 0.01132
+    },
+    "fill": {
+      "ts": 1796342400000,
+      "side": "SELL",
+      "qty": 0.01132,
+      "price": 52837.30405200001,
+      "quoteQty": 598.1182818686401,
+      "feeUsdt": 0.5981182818686401,
+      "btcAfter": 0.06490451999999992,
+      "usdtAfter": 1118.893993552099
+    }
+  },
+  {
+    "strategy": "voltarget_50@1",
+    "date": "2020-03-12",
+    "dailyCloseBar": "2020-03-12T23:00Z",
+    "present": true,
+    "close": 4800,
+    "nextOpen": 4800.01,
+    "account": {
+      "usdt": 79.23766052093745,
+      "btc": 0.13827238
+    },
+    "exposure": 0.8933465444864863,
+    "signal": "REBALANCE",
+    "action": "SELL",
+    "targetExposure": 0.44146223644985555,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "realized_vol": {
+        "value": 1.1325997077822387,
+        "threshold": 0.5,
+        "met": true
+      },
+      "target_exposure": {
+        "value": 0.44146223644985555,
+        "threshold": null,
+        "met": true
+      },
+      "current_exposure": {
+        "value": 0.8933465444864863,
+        "threshold": null,
+        "met": true
+      },
+      "band": {
+        "value": 0.45188430803663077,
+        "threshold": 0.1,
+        "met": true
+      }
+    },
+    "plan": {
+      "side": "SELL",
+      "qty": 0.06994
+    },
+    "fill": {
+      "ts": 1584057600000,
+      "side": "SELL",
+      "qty": 0.06994,
+      "price": 4798.5699970000005,
+      "quoteQty": 335.61198559018004,
+      "feeUsdt": 0.33561198559018,
+      "btcAfter": 0.06833238,
+      "usdtAfter": 414.51403412552736
+    }
+  },
+  {
+    "strategy": "voltarget_50@1",
+    "date": "2018-02-08",
+    "dailyCloseBar": "2018-02-08T23:00Z",
+    "present": false,
+    "note": "daily-close bar missing in Binance data: no decision possible",
+    "account": {
+      "usdt": 773.4432991250037,
+      "btc": 0.031680669999999994
+    },
+    "fill": null
+  },
+  {
+    "strategy": "voltarget_50@1",
+    "date": "2018-02-09",
+    "dailyCloseBar": "2018-02-09T23:00Z",
+    "present": true,
+    "close": 8683.92,
+    "nextOpen": 8683.93,
+    "account": {
+      "usdt": 773.4432991250037,
+      "btc": 0.031680669999999994
+    },
+    "exposure": 0.2623727123433044,
+    "signal": "NONE",
+    "action": "SKIP",
+    "targetExposure": null,
+    "conditions": {
+      "daily_close": {
+        "value": 0,
+        "threshold": null,
+        "met": true
+      },
+      "realized_vol": {
+        "value": 1.9668440751208895,
+        "threshold": 0.5,
+        "met": null
+      },
+      "target_exposure": {
+        "value": null,
+        "threshold": null,
+        "met": null
+      },
+      "current_exposure": {
+        "value": 0.2623727123433044,
+        "threshold": null,
+        "met": true
+      },
+      "band": {
+        "value": null,
+        "threshold": 0.1,
+        "met": null
+      }
+    },
+    "plan": null,
+    "fill": null
+  }
+]
