@@ -1,0 +1,133 @@
+=== BEFORE: 5ab7ae68 engine + neutral seams (final regression file)
+B1 fails=8 | sent 8 [s-a: FILLED 0.00093; s-a: FILLED 0.00093; s-a: ExchangeRejected: Binance -2010: Account has insufficient balance for requested action.; s-a: ExchangeRejected: Binance -2010: Account has insufficient balance for requested action.; s-b: ExchangeRejected: Binance -2010: Account has insufficient balance for requested action.; s-b: ExchangeRejected: Binance -2010: Account has insufficient balance for requested action.; s-b: FILLED 0.00093; s-b: FILLED 0.00137] | accepted 4 | buys 3 | fills 4 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 9.300000000000001e-7 BTC (0.03953 USDT), 9.300000000000001e-7 BTC (0.03953 USDT), 0.05822208875 USDT (0.05822 USDT) | flows ["100 USDT","-0.00092907 BTC","39.52697625 USDT","-0.00092907 BTC","39.52697625 USDT","0.00185814 BTC","-29.0539525 USDT"] | exch {"USDT":89.58293791,"BTC":0.00141721} | ledger {"BTC":0.00141721,"USDT":89.58293791} | peak 0.7904
+B1b fails=7 | sent 5 [n-a: FILLED 0.00093; n-a: FILLED 0.00093; n-a: ExchangeRejected: Binance -2010: Account has insufficient balance for requested action.; n-a: FILLED 0.00096; n-a: FILLED 0.00046] | accepted 4 | buys 3 | fills 4 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 9.300000000000001e-7 BTC (0.03953 USDT), 0.04079796 USDT (0.04080 USDT), 4.6000000000000004e-7 BTC (0.01955 USDT) | flows ["100 USDT","-0.00092907 BTC","39.52697625 USDT","-0.00092907 BTC","39.52697625 USDT","0.00185814 BTC","-84.0539525 USDT","50 USDT"] | exch {"USDT":87.15223204,"BTC":0.00135768} | ledger {"BTC":0.00135768,"USDT":87.15223204} | peak 0.7904
+B1c fails=5 | sent 5 [c-a: FILLED 0.00093; c-a: FILLED 0.00093; c-a: ExchangeRejected: Binance -2010: Account has insufficient balance for requested action.; c-a: ExchangeRejected: Binance -2010: Account has insufficient balance for requested action.; c-a: FILLED 0.00044] | accepted 3 | buys 2 | fills 3 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 9.300000000000001e-7 BTC (0.03953 USDT), 0.018699065 USDT (0.01870 USDT) | flows ["100 USDT","-0.00092907 BTC","39.52697625 USDT","-0.00092907 BTC","39.52697625 USDT","0.00185814 BTC","-29.0539525 USDT"] | exch {"USDT":89.62641343,"BTC":0.00141814} | ledger {"BTC":0.00141814,"USDT":89.62641343} | peak 0.7904
+B2a fails=5 | sent 3 [o-b: FILLED 0.00093; o-a: FILLED 0.00093; o-b: FILLED 0.00091] | accepted 3 | buys 2 | fills 2 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 0.03867306625 USDT (0.03867 USDT) | flows ["100 USDT","0.00092907 BTC","-39.52697625 USDT"] | exch {"USDT":59.58044068,"BTC":0.00094814} | ledger {"BTC":0.00094814,"USDT":59.58044068} | peak 0.7904
+B2b fails=6 | sent 3 [i-a: ExchangeUnknown: POST /api/v3/order: no response within 10000 ms (simulated: accepted a; i-b: FILLED 0.00093; i-b: FILLED 0.00091] | accepted 3 | buys 2 | fills 2 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 0.03867306625 USDT (0.03867 USDT) | flows ["100 USDT","0.00092907 BTC","-39.52697625 USDT"] | exch {"USDT":59.58044068,"BTC":0.00094814} | ledger {"BTC":0.00094814,"USDT":59.58044068} | peak 0.7904
+B2c fails=2 | sent 1 [p-a: ExchangeNotSent: POST /api/v3/order: connect ECONNREFUSED (simulated: connection refuse] | accepted 0 | buys 0 | fills 0 | fees  | flows ["100 USDT"] | exch {"USDT":100} | ledger {"BTC":0,"USDT":100} | peak 0
+B2d fails=1 | sent 1 [t-a: ExchangeUnknown: POST /api/v3/order: no response within 10000 ms (simulated: request lo] | accepted 0 | buys 0 | fills 0 | fees  | flows ["100 USDT"] | exch {"USDT":100} | ledger {"BTC":0,"USDT":100} | peak 0
+B2e fails=2 | sent 0 [] | accepted 0 | buys 0 | fills 0 | fees  | flows ["100 USDT"] | exch {"USDT":100} | ledger {"BTC":0,"USDT":100} | peak 0
+B2f fails=4 | sent 0 [] | accepted 1 | buys 1 | fills 0 | fees  | flows ["100 USDT","-39.52697625 USDT","0.00092907 BTC"] | exch {"USDT":60.47302375,"BTC":0.00092907} | ledger {"BTC":0.00092907,"USDT":60.47302375} | peak 0.395
+==== SUMMARY
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: first cycle: one buy and one booked fill
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: no deposit/withdrawal recorded
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: ledger not overwritten
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: no further order
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: cycle waits and says why
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: deposit while lagging: nothing recorded or sent yet
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: partly caught up (fill only): no flow, no order
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: genuine deposit recognised exactly once
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: ledger equals exchange balances
+FAIL  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: peak BTC share within the 40 % cap
+FAIL  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): no deposit/withdrawal recorded
+FAIL  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): no further order
+FAIL  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): waits and says why
+FAIL  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ambiguous: withdrawal not recorded yet, no order
+FAIL  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ambiguous: waits and says why
+FAIL  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: withdrawal and later deposit each recognised exactly once
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ledger equals exchange balances
+FAIL  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: peak BTC share within the cap
+FAIL  B1c snapshot with a current updateTime but pre-trade balances :: no deposit/withdrawal from the lagging balances
+FAIL  B1c snapshot with a current updateTime but pre-trade balances :: no further order
+FAIL  B1c snapshot with a current updateTime but pre-trade balances :: waits and says why
+FAIL  B1c snapshot with a current updateTime but pre-trade balances :: genuine deposit recognised exactly once
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: ledger equals exchange balances
+FAIL  B1c snapshot with a current updateTime but pre-trade balances :: peak BTC share within the cap
+FAIL  B2a resolve-no-order while the original worker can still dispatch :: resolve-no-order does not finalize the order
+FAIL  B2a resolve-no-order while the original worker can still dispatch :: no conflicting order while the old worker can dispatch
+FAIL  B2a resolve-no-order while the original worker can still dispatch :: exactly one economic purchase
+FAIL  B2a resolve-no-order while the original worker can still dispatch :: no false deposit/withdrawal
+PASS  B2a resolve-no-order while the original worker can still dispatch :: ledger equals exchange balances
+FAIL  B2a resolve-no-order while the original worker can still dispatch :: peak BTC share within the cap
+FAIL  B2b resolve-no-order while an accepted order is temporarily invisible :: resolve-no-order does not finalize the order
+FAIL  B2b resolve-no-order while an accepted order is temporarily invisible :: no conflicting order while acceptance is possible
+FAIL  B2b resolve-no-order while an accepted order is temporarily invisible :: exactly one economic purchase
+FAIL  B2b resolve-no-order while an accepted order is temporarily invisible :: late fill booked exactly once under the original client id
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: fee equals the exchange fee
+FAIL  B2b resolve-no-order while an accepted order is temporarily invisible :: no false deposit/withdrawal
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: ledger equals exchange balances
+FAIL  B2b resolve-no-order while an accepted order is temporarily invisible :: peak BTC share within the cap
+FAIL  B2c request proven never sent (connection refused) :: original order recovered as never sent (same client id)
+FAIL  B2c request proven never sent (connection refused) :: exactly one economic purchase after recovery
+PASS  B2c request proven never sent (connection refused) :: no false deposit/withdrawal
+PASS  B2c request proven never sent (connection refused) :: ledger equals exchange balances
+FAIL  B2d request lost after sending (timeout): no safe automatic recovery :: operator text and negative lookups do not resolve the order
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: no second submission
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: waiting reason names the order and the missing evidence
+FAIL  B2e original worker observed the disconnect and did not send :: Pause confirmed without operator resolution once the worker reported no send
+FAIL  B2e original worker observed the disconnect and did not send :: exactly one economic purchase
+PASS  B2e original worker observed the disconnect and did not send :: ledger equals exchange balances
+FAIL  B2f order resolved by attestation before the upgrade, then appears with a fill :: while invisible: no false deposit/withdrawal and no order
+FAIL  B2f order resolved by attestation before the upgrade, then appears with a fill :: late fill booked exactly once under the original client id
+FAIL  B2f order resolved by attestation before the upgrade, then appears with a fill :: fee equals the exchange fee
+FAIL  B2f order resolved by attestation before the upgrade, then appears with a fill :: no false deposit/withdrawal
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: ledger equals exchange balances
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: no second purchase
+40 failed check(s)
+
+=== AFTER: fix
+B1 fails=0 | sent 2 [s-a: FILLED 0.00093; s-b: FILLED 0.00048] | accepted 2 | buys 2 | fills 2 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 4.800000000000001e-7 BTC (0.02040 USDT) | flows ["100 USDT","50 USDT"] | exch {"USDT":90.07200375,"BTC":0.00140859} | ledger {"BTC":0.00140859,"USDT":90.07200375} | peak 0.3993
+B1b fails=0 | sent 2 [n-a: FILLED 0.00093; n-a: FILLED 0.00043] | accepted 2 | buys 2 | fills 2 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 4.3e-7 BTC (0.01827 USDT) | flows ["100 USDT","-5 USDT","50 USDT"] | exch {"USDT":87.19711,"BTC":0.00135864} | ledger {"BTC":0.00135864,"USDT":87.19711} | peak 0.3984
+B1c fails=0 | sent 2 [c-a: FILLED 0.00093; c-a: FILLED 0.00048] | accepted 2 | buys 2 | fills 2 | fees 9.300000000000001e-7 BTC (0.03953 USDT), 4.800000000000001e-7 BTC (0.02040 USDT) | flows ["100 USDT","50 USDT"] | exch {"USDT":90.07200375,"BTC":0.00140859} | ledger {"BTC":0.00140859,"USDT":90.07200375} | peak 0.3993
+B2a fails=0 | sent 2 [o-a: ExchangeRejected: Binance -1021: Timestamp for this request is outside of the recvWindow; o-b: FILLED 0.00093] | accepted 1 | buys 1 | fills 1 | fees 9.300000000000001e-7 BTC (0.03953 USDT) | flows ["100 USDT"] | exch {"USDT":60.47302375,"BTC":0.00092907} | ledger {"BTC":0.00092907,"USDT":60.47302375} | peak 0.395
+B2b fails=0 | sent 1 [i-a: ExchangeUnknown: POST /api/v3/order: no response within 10000 ms (simulated: accepted a] | accepted 1 | buys 1 | fills 1 | fees 9.300000000000001e-7 BTC (0.03953 USDT) | flows ["100 USDT"] | exch {"USDT":60.47302375,"BTC":0.00092907} | ledger {"BTC":0.00092907,"USDT":60.47302375} | peak 0.395
+B2c fails=0 | sent 2 [p-a: ExchangeNotSent: POST /api/v3/order: connect ECONNREFUSED (simulated: connection refuse; p-a: FILLED 0.00093] | accepted 1 | buys 1 | fills 1 | fees 9.300000000000001e-7 BTC (0.03953 USDT) | flows ["100 USDT"] | exch {"USDT":60.47302375,"BTC":0.00092907} | ledger {"BTC":0.00092907,"USDT":60.47302375} | peak 0.395
+B2d fails=0 | sent 1 [t-a: ExchangeUnknown: POST /api/v3/order: no response within 10000 ms (simulated: request lo] | accepted 0 | buys 0 | fills 0 | fees  | flows ["100 USDT"] | exch {"USDT":100} | ledger {"BTC":0,"USDT":100} | peak 0
+B2e fails=0 | sent 1 [x-b: FILLED 0.00093] | accepted 1 | buys 1 | fills 1 | fees 9.300000000000001e-7 BTC (0.03953 USDT) | flows ["100 USDT"] | exch {"USDT":60.47302375,"BTC":0.00092907} | ledger {"BTC":0.00092907,"USDT":60.47302375} | peak 0.395
+B2f fails=0 | sent 0 [] | accepted 1 | buys 1 | fills 1 | fees 9.300000000000001e-7 BTC (0.03953 USDT) | flows ["100 USDT"] | exch {"USDT":60.47302375,"BTC":0.00092907} | ledger {"BTC":0.00092907,"USDT":60.47302375} | peak 0.395
+==== SUMMARY
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: first cycle: one buy and one booked fill
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: no deposit/withdrawal recorded
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: ledger not overwritten
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: no further order
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: cycle waits and says why
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: deposit while lagging: nothing recorded or sent yet
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: partly caught up (fill only): no flow, no order
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: genuine deposit recognised exactly once
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: ledger equals exchange balances
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: peak BTC share within the 40 % cap
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): no deposit/withdrawal recorded
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): no further order
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): waits and says why
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ambiguous: withdrawal not recorded yet, no order
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ambiguous: waits and says why
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: withdrawal and later deposit each recognised exactly once
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ledger equals exchange balances
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: peak BTC share within the cap
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: no deposit/withdrawal from the lagging balances
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: no further order
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: waits and says why
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: genuine deposit recognised exactly once
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: ledger equals exchange balances
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: peak BTC share within the cap
+PASS  B2a resolve-no-order while the original worker can still dispatch :: resolve-no-order does not finalize the order
+PASS  B2a resolve-no-order while the original worker can still dispatch :: no conflicting order while the old worker can dispatch
+PASS  B2a resolve-no-order while the original worker can still dispatch :: exactly one economic purchase
+PASS  B2a resolve-no-order while the original worker can still dispatch :: no false deposit/withdrawal
+PASS  B2a resolve-no-order while the original worker can still dispatch :: ledger equals exchange balances
+PASS  B2a resolve-no-order while the original worker can still dispatch :: peak BTC share within the cap
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: resolve-no-order does not finalize the order
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: no conflicting order while acceptance is possible
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: exactly one economic purchase
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: late fill booked exactly once under the original client id
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: fee equals the exchange fee
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: no false deposit/withdrawal
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: ledger equals exchange balances
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: peak BTC share within the cap
+PASS  B2c request proven never sent (connection refused) :: original order recovered as never sent (same client id)
+PASS  B2c request proven never sent (connection refused) :: exactly one economic purchase after recovery
+PASS  B2c request proven never sent (connection refused) :: no false deposit/withdrawal
+PASS  B2c request proven never sent (connection refused) :: ledger equals exchange balances
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: operator text and negative lookups do not resolve the order
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: no second submission
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: waiting reason names the order and the missing evidence
+PASS  B2e original worker observed the disconnect and did not send :: Pause confirmed without operator resolution once the worker reported no send
+PASS  B2e original worker observed the disconnect and did not send :: exactly one economic purchase
+PASS  B2e original worker observed the disconnect and did not send :: ledger equals exchange balances
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: while invisible: no false deposit/withdrawal and no order
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: late fill booked exactly once under the original client id
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: fee equals the exchange fee
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: no false deposit/withdrawal
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: ledger equals exchange balances
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: no second purchase
+0 failed check(s)

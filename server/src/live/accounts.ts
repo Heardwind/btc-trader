@@ -59,31 +59,46 @@ export async function disableLiveAccount(pool: Pool, name: string) {
   return await dispatchPending(pool, updated.rows[0].id) ? 'disable pending' : 'disabled';
 }
 
-/** Record external evidence of nonacceptance. The operator must first quiesce the original worker. */
-export async function resolveLiveNoOrder(pool: Pool, name: string, cid: string, confirm: string, evidence: string) {
-  if (!cid || confirm !== `WORKER STOPPED AND ORDER NOT ACCEPTED ${cid}` || !evidence.trim()) {
-    throw new Error('Supply the order ID, exact worker-stopped confirmation and independent nonacceptance evidence');
+/**
+ * Explain why an order blocks an account and what evidence would release it. Read-only: operator statements and
+ * negative lookups cannot establish that Binance never accepted an order (an accepted order can be invisible for a
+ * while, and a worker that lost its session may still deliver its request). The scheduler re-checks Binance every
+ * cycle and releases the order itself when the evidence exists.
+ */
+export async function explainLiveOrder(pool: Pool, name: string, cid: string): Promise<{ released: boolean; text: string }> {
+  const o = (await pool.query(
+    `SELECT o.*, a.state, (SELECT waiting_for FROM live_cycles WHERE account_id=a.id AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1) waiting_for
+     FROM live_orders o JOIN live_accounts a ON a.id=o.account_id WHERE a.name=$1 AND o.client_order_id=$2`, [name, cid],
+  )).rows[0];
+  if (!o) throw new Error(`no order ${cid} on live account ${name}`);
+  const deadline = o.sign_timestamp != null ? new Date(Number(o.sign_timestamp) + Number(o.recv_window_ms ?? 5000) + 1000).toISOString() : null;
+  const lines = [
+    `Order ${cid} on ${name} (account ${o.state}): local status ${o.status}${o.exchange_status ? `, Binance status ${o.exchange_status}` : ''}`,
+    `  dispatch grant outstanding: ${o.dispatch_pending ? 'yes - the worker that holds it may still send the request' : 'no'}`,
+    `  signed dispatch deadline:   ${deadline ? `${deadline} (exchange time; Binance rejects later deliveries)` : 'none recorded (order predates migration 011)'}`,
+    `  sending worker's result:    ${o.send_outcome ?? 'none recorded'}`,
+    `  negative lookups:           ${o.not_found_count}; last error: ${o.last_error ?? '-'}`,
+    `  released on the basis of:   ${o.resolution_basis ?? '-'}${o.watch ? ' (still looked up every cycle)' : ''}`,
+    `  scheduler's latest verdict: ${o.waiting_for ?? '-'}`,
+  ];
+  const released = !['INTENT', 'SUBMITTING', 'NEW', 'PARTIALLY_FILLED', 'UNKNOWN', 'RECONCILING', 'REVIEW_REQUIRED'].includes(o.status) && !o.dispatch_pending;
+  if (!released) {
+    lines.push(
+      'Not changed. Operator statements and negative lookups are not evidence that Binance never accepted this order.',
+      'The scheduler releases it by itself, re-checking Binance at that moment, when one of these exists:',
+      '  - Binance shows the order: it is reconciled and its fills and fees are booked under this client id;',
+      "  - the sending worker's record shows Binance rejected the request;",
+      "  - the sending worker's record shows the request never left the process (connection not established, or the",
+      '    worker lost its session before sending), and exchange time is past the dispatch deadline.',
+      'Without that evidence the account stays blocked. Keep it paused or disabled, do not trade it by hand, and keep the',
+      'sending worker stopped. If its process is still alive, letting it finish lets it record its result.',
+    );
   }
-  const client = await pool.connect();
-  try {
-    await liveTransaction(client, async () => {
-      const account = (await client.query('SELECT id FROM live_accounts WHERE name=$1', [name])).rows[0];
-      if (!account) throw new Error('no such live account');
-      const ownership = await client.query('SELECT pg_try_advisory_xact_lock($1,$2) AS held', [LIVE_LOCK_NS, account.id]);
-      if (!ownership.rows[0].held) throw new Error('account cycle in progress; retry once it has stopped');
-      const { rows } = await client.query('SELECT state FROM live_accounts WHERE id=$1 FOR UPDATE', [account.id]);
-      if (rows[0].state === 'active') throw new Error('request Pause or Disable before resolving an order');
-      const updated = await client.query(
-        `UPDATE live_orders SET status='NOT_ACCEPTED', dispatch_pending=false, resolved_at=now(), updated_at=now(), last_error=$3
-         WHERE account_id=$1 AND client_order_id=$2 AND status IN ('UNKNOWN','SUBMITTING')
-         AND exchange_order_id IS NULL AND executed_qty=0 AND NOT EXISTS (SELECT 1 FROM live_fills WHERE order_id=live_orders.id)`,
-        [account.id, cid, `Operator attested worker stopped and order not accepted. Evidence: ${evidence.trim()}`],
-      );
-      if (!updated.rowCount) throw new Error('order is absent, already resolved, or requires separate fill or historical review');
-      await client.query(`INSERT INTO system_events (level,kind,message) VALUES ('warn','live_order_operator_resolution',$1)`,
-        [`Account ${name}, order ${cid}: worker stopped and nonacceptance attested. Evidence: ${evidence.trim()}`]);
-    });
-  } finally {
-    client.release();
-  }
+  return { released, text: lines.join('\n') };
+}
+
+/** Former attestation-based release. Kept only to refuse: nonacceptance needs exchange evidence (see explainLiveOrder). */
+export async function resolveLiveNoOrder(pool: Pool, name: string, cid: string, _confirm?: string, _evidence?: string): Promise<never> {
+  const { text } = await explainLiveOrder(pool, name, cid);
+  throw new Error(text);
 }

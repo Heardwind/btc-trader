@@ -63,6 +63,7 @@ export class LiveService {
         if (!e) {
           e = new LiveEngine(this.db.pool, ex, a.id, {
             loadBars: (f, t) => loadCandles(this.db.pool, 'binance', 'BTCUSDT', f, t),
+            recvWindowMs: config.live.recvWindowMs,
             productionEnabled: config.live.productionEnabled,
             log: (m) => this.log.log(m),
           });
@@ -110,7 +111,7 @@ export class LiveController {
     for (const a of accounts) {
       const [cycle] = await q(`SELECT * FROM live_cycles WHERE account_id=$1 ORDER BY id DESC LIMIT 1`, [a.id]);
       const flows = await q(`SELECT id, asset, amount, value_usdt, equity_before_usdt, detected_at, cycle_id, source, note FROM live_cash_flows WHERE account_id=$1 ORDER BY id`, [a.id]);
-      const orders = await q(`SELECT id, cycle_id, client_order_id, purpose, symbol, side, price, quantity, status, exchange_status, dispatch_pending, not_found_count, executed_qty, cumm_quote_qty, reason, last_error, created_at, resolved_at FROM live_orders WHERE account_id=$1 AND (${OPEN_LIVE_ORDER} OR id IN (SELECT id FROM live_orders WHERE account_id=$1 ORDER BY id DESC LIMIT 40)) ORDER BY id DESC`, [a.id]);
+      const orders = await q(`SELECT id, cycle_id, client_order_id, purpose, symbol, side, price, quantity, status, exchange_status, dispatch_pending, not_found_count, send_outcome, sign_timestamp, recv_window_ms, watch, resolution_basis, executed_qty, cumm_quote_qty, reason, last_error, created_at, resolved_at FROM live_orders WHERE account_id=$1 AND (${OPEN_LIVE_ORDER} OR id IN (SELECT id FROM live_orders WHERE account_id=$1 ORDER BY id DESC LIMIT 40)) ORDER BY id DESC`, [a.id]);
       const fills = await q(`SELECT symbol, side, price, qty, quote_qty, commission, commission_asset, commission_usdt, traded_at FROM live_fills WHERE account_id=$1 ORDER BY id DESC LIMIT 40`, [a.id]);
       const [fees] = await q(`SELECT COALESCE(sum(commission_usdt),0) usdt, count(*)::int n FROM live_fills WHERE account_id=$1`, [a.id]);
       const equity = await q(`SELECT ts, equity_usdt, btc_share, net_contributions FROM live_equity WHERE account_id=$1 AND ts > now() - interval '30 days' ORDER BY ts`, [a.id]);

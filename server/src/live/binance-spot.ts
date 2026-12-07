@@ -1,7 +1,10 @@
 import { createHmac, createPrivateKey, KeyObject, sign } from 'crypto';
 import { readFileSync, statSync } from 'fs';
 import { RawSymbol } from './filters';
-import { AccountInfo, ApiRestrictions, BookTicker, ExchangeRejected, ExchangeUnknown, NewOrder, OrderState, SpotExchange, Trade } from './exchange';
+import { AccountInfo, ApiRestrictions, BookTicker, ExchangeNotSent, ExchangeRejected, ExchangeUnknown, NewOrder, OrderState, SpotExchange, Trade } from './exchange';
+
+/** Connection-establishment failures: the request was provably never transmitted. Resets and timeouts are not here. */
+const NOT_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
 
 /**
  * Binance Spot REST client (docs: github.com/binance/binance-spot-api-docs, rest-api.md, read 2026-12-07).
@@ -90,8 +93,9 @@ export class BinanceSpotRest implements SpotExchange {
     let url: string;
     if (signed) {
       if (!this.creds) throw new ExchangeRejected(-1, 'no API key configured for this environment');
-      q.set('recvWindow', String(this.recvWindowMs));
-      q.set('timestamp', String(Date.now() + this.offsetMs));
+      // A caller may fix the timestamp and recvWindow (order dispatch does, so the deadline is known in advance).
+      if (!q.has('recvWindow')) q.set('recvWindow', String(this.recvWindowMs));
+      if (!q.has('timestamp')) q.set('timestamp', String(Date.now() + this.offsetMs));
       const payload = q.toString();
       q.set('signature', '__SIG__');
       headers['X-MBX-APIKEY'] = this.creds.apiKey;
@@ -105,6 +109,9 @@ export class BinanceSpotRest implements SpotExchange {
     try {
       res = await fetch(url, { method, headers, signal: ctl.signal });
     } catch (e) {
+      // The connection was never established: no byte of the request left this process.
+      const code = (e as { cause?: { code?: string } }).cause?.code;
+      if (code && NOT_SENT_CODES.has(code)) throw new ExchangeNotSent(`${method} ${path}: ${code} (connection not established; request not sent)`);
       // Network failure or timeout: Binance may or may not have received it.
       throw new ExchangeUnknown(`${method} ${path}: ${(e as Error).name === 'AbortError' ? `no response within ${this.timeoutMs} ms` : (e as Error).message}`);
     } finally {
@@ -126,6 +133,11 @@ export class BinanceSpotRest implements SpotExchange {
       throw new ExchangeRejected(b.code ?? -res.status, b.msg ?? `HTTP ${res.status}`, res.status);
     }
     return body;
+  }
+
+  /** Timestamp a signed request carries now (exchange time, using the offset from the last serverTime()). */
+  async requestTimestamp() {
+    return Date.now() + this.offsetMs;
   }
 
   async serverTime() {
@@ -170,6 +182,7 @@ export class BinanceSpotRest implements SpotExchange {
       makerCommission: cr ? num(cr.maker) : num(a.makerCommission) / 10_000,
       balances: ((a.balances as { asset: string; free: string; locked: string }[]) ?? []).map((b) => ({ asset: b.asset, free: num(b.free), locked: num(b.locked) })),
       uid: a.uid !== undefined ? num(a.uid) : undefined,
+      updateTime: a.updateTime !== undefined ? num(a.updateTime) : undefined,
     };
   }
 

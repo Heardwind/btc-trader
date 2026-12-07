@@ -1,0 +1,937 @@
+migrated 001_init.sql
+migrated 002_backtest_kind.sql
+migrated 003_ladder_lots.sql
+migrated 004_archive_and_futures.sql
+migrated 005_futures_capital.sql
+migrated 006_delete_breakout_variants.sql
+migrated 007_spot_backtest_capital.sql
+migrated 008_live.sql
+migrated 009_live_exec_safety.sql
+migrated 010_live_recovery.sql
+migrated 011_live_evidence.sql
+{
+ "case": "B1 stale pre-trade snapshot after a booked fill (account updateTime reported)",
+ "checks": [
+  {
+   "name": "first cycle: one buy and one booked fill",
+   "ok": true
+  },
+  {
+   "name": "stale snapshots: no deposit/withdrawal recorded",
+   "ok": true
+  },
+  {
+   "name": "stale snapshots: ledger not overwritten",
+   "ok": true
+  },
+  {
+   "name": "stale snapshots: no further order",
+   "ok": true
+  },
+  {
+   "name": "stale snapshots: cycle waits and says why",
+   "ok": true
+  },
+  {
+   "name": "deposit while lagging: nothing recorded or sent yet",
+   "ok": true
+  },
+  {
+   "name": "partly caught up (fill only): no flow, no order",
+   "ok": true
+  },
+  {
+   "name": "genuine deposit recognised exactly once",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  },
+  {
+   "name": "peak BTC share within the 40 % cap",
+   "ok": true
+  }
+ ],
+ "staleWaitingReason": {
+  "status": "WAITING",
+  "waiting_for": "stale account snapshot: its updateTime 2026-06-01T00:11:00.000Z predates our newest booked fill (2026-06-01T00:12:00.000Z); waiting for a current balance. Nothing is recorded as a deposit or withdrawal and no order is sized from it"
+ },
+ "lagWithDeposit": {
+  "flows": [
+   "100 USDT"
+  ],
+  "cycle": {
+   "status": "WAITING",
+   "waiting_for": "stale account snapshot: its updateTime 2026-06-01T00:11:00.000Z predates our newest booked fill (2026-06-01T00:12:00.000Z); waiting for a current balance. Nothing is recorded as a deposit or withdrawal and no order is sized from it"
+  },
+  "submissions": 1
+ },
+ "partly": {
+  "flows": [
+   "100 USDT"
+  ],
+  "cycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.50 USDT order needed is below the 5 USDT exchange minimum"
+  },
+  "submissions": 1
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x2l0 BUY 0.00093 BTCUSDT @+120s by s-a: FILLED 0.00093",
+   "bt1x10l0 BUY 0.00048 BTCUSDT @+660s by s-b: FILLED 0.00048"
+  ],
+  "acceptedOrders": [
+   "bt1x2l0 BUY FILLED executed 0.00093",
+   "bt1x10l0 BUY FILLED executed 0.00048"
+  ],
+  "economicPurchases": 2,
+  "exchangeFees": [
+   "bt1x2l0 trade 50000: 9.300000000000001e-7 BTC",
+   "bt1x10l0 trade 50001: 4.800000000000001e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x2l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)",
+   "bt1x10l0 trade 50001: qty 0.00048, fee 4.800000000000001e-7 BTC (0.02040 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT",
+   "50 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:FILLED",
+   "bt1x10l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 90.07200375,
+   "BTC": 0.00140859
+  },
+  "ledger": {
+   "BTC": 0.00140859,
+   "USDT": 90.07200375
+  },
+  "peakBtcShare": 0.3993,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.11 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 622,
+   "clock": "+120s",
+   "what": "SIMULATOR newOrder bt1x2l0 BUY from s-a: FILLED 0.00093"
+  },
+  {
+   "t_ms": 676,
+   "clock": "+300s",
+   "what": "worker s-a killed; restarting as s-b"
+  },
+  {
+   "t_ms": 1322,
+   "clock": "+660s",
+   "what": "SIMULATOR newOrder bt1x10l0 BUY from s-b: FILLED 0.00048"
+  }
+ ]
+}
+{
+ "case": "B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal",
+ "checks": [
+  {
+   "name": "stale (no updateTime): no deposit/withdrawal recorded",
+   "ok": true
+  },
+  {
+   "name": "stale (no updateTime): no further order",
+   "ok": true
+  },
+  {
+   "name": "stale (no updateTime): waits and says why",
+   "ok": true
+  },
+  {
+   "name": "ambiguous: withdrawal not recorded yet, no order",
+   "ok": true
+  },
+  {
+   "name": "ambiguous: waits and says why",
+   "ok": true
+  },
+  {
+   "name": "withdrawal and later deposit each recognised exactly once",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  },
+  {
+   "name": "peak BTC share within the cap",
+   "ok": true
+  }
+ ],
+ "staleWaitingReason": {
+  "status": "WAITING",
+  "waiting_for": "stale account snapshot: BTC is at its level before our fills (+0.00092907 not yet reflected), USDT is at its level before our fills (-39.52697625 not yet reflected) for fills booked up to 2026-06-01T00:12:00.000Z; waiting for a current balance. Nothing is recorded as a deposit or withdrawal and no order is sized from it"
+ },
+ "ambiguousWaitingReason": {
+  "status": "WAITING",
+  "waiting_for": "ambiguous account snapshot: no updateTime, and it differs from the ledger (USDT -5) after fills booked up to 2026-06-01T00:12:00.000Z; a stale balance cannot be told apart from a deposit or withdrawal. Waiting for a snapshot that matches the ledger or reports updateTime; nothing is recorded or sent"
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x2l0 BUY 0.00093 BTCUSDT @+120s by n-a: FILLED 0.00093",
+   "bt1x8l0 BUY 0.00043 BTCUSDT @+540s by n-a: FILLED 0.00043"
+  ],
+  "acceptedOrders": [
+   "bt1x2l0 BUY FILLED executed 0.00093",
+   "bt1x8l0 BUY FILLED executed 0.00043"
+  ],
+  "economicPurchases": 2,
+  "exchangeFees": [
+   "bt1x2l0 trade 50000: 9.300000000000001e-7 BTC",
+   "bt1x8l0 trade 50001: 4.3e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x2l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)",
+   "bt1x8l0 trade 50001: qty 0.00043, fee 4.3e-7 BTC (0.01827 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT",
+   "-5 USDT",
+   "50 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:FILLED",
+   "bt1x8l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 87.19711,
+   "BTC": 0.00135864
+  },
+  "ledger": {
+   "BTC": 0.00135864,
+   "USDT": 87.19711
+  },
+  "peakBtcShare": 0.3984,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.23 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 627,
+   "clock": "+120s",
+   "what": "SIMULATOR newOrder bt1x2l0 BUY from n-a: FILLED 0.00093"
+  },
+  {
+   "t_ms": 762,
+   "clock": "+540s",
+   "what": "SIMULATOR newOrder bt1x8l0 BUY from n-a: FILLED 0.00043"
+  }
+ ]
+}
+{
+ "case": "B1c snapshot with a current updateTime but pre-trade balances",
+ "checks": [
+  {
+   "name": "no deposit/withdrawal from the lagging balances",
+   "ok": true
+  },
+  {
+   "name": "no further order",
+   "ok": true
+  },
+  {
+   "name": "waits and says why",
+   "ok": true
+  },
+  {
+   "name": "genuine deposit recognised exactly once",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  },
+  {
+   "name": "peak BTC share within the cap",
+   "ok": true
+  }
+ ],
+ "staleWaitingReason": {
+  "status": "WAITING",
+  "waiting_for": "stale account snapshot: BTC is at its level before our fills (+0.00092907 not yet reflected), USDT is at its level before our fills (-39.52697625 not yet reflected) for fills booked up to 2026-06-01T00:12:00.000Z; waiting for a current balance. Nothing is recorded as a deposit or withdrawal and no order is sized from it"
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x2l0 BUY 0.00093 BTCUSDT @+120s by c-a: FILLED 0.00093",
+   "bt1x6l0 BUY 0.00048 BTCUSDT @+420s by c-a: FILLED 0.00048"
+  ],
+  "acceptedOrders": [
+   "bt1x2l0 BUY FILLED executed 0.00093",
+   "bt1x6l0 BUY FILLED executed 0.00048"
+  ],
+  "economicPurchases": 2,
+  "exchangeFees": [
+   "bt1x2l0 trade 50000: 9.300000000000001e-7 BTC",
+   "bt1x6l0 trade 50001: 4.800000000000001e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x2l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)",
+   "bt1x6l0 trade 50001: qty 0.00048, fee 4.800000000000001e-7 BTC (0.02040 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT",
+   "50 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:FILLED",
+   "bt1x6l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 90.07200375,
+   "BTC": 0.00140859
+  },
+  "ledger": {
+   "BTC": 0.00140859,
+   "USDT": 90.07200375
+  },
+  "peakBtcShare": 0.3993,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.11 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 621,
+   "clock": "+120s",
+   "what": "SIMULATOR newOrder bt1x2l0 BUY from c-a: FILLED 0.00093"
+  },
+  {
+   "t_ms": 710,
+   "clock": "+420s",
+   "what": "SIMULATOR newOrder bt1x6l0 BUY from c-a: FILLED 0.00048"
+  }
+ ]
+}
+{
+ "case": "B2a resolve-no-order while the original worker can still dispatch",
+ "checks": [
+  {
+   "name": "resolve-no-order does not finalize the order",
+   "ok": true
+  },
+  {
+   "name": "no conflicting order while the old worker can dispatch",
+   "ok": true
+  },
+  {
+   "name": "exactly one economic purchase",
+   "ok": true
+  },
+  {
+   "name": "no false deposit/withdrawal",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  },
+  {
+   "name": "peak BTC share within the cap",
+   "ok": true
+  }
+ ],
+ "cli": {
+  "pauseWhileGrantOpen": "blk pause pending",
+  "resolveNoOrder": "Order bt1x2l0 on blk (account paused): local status SUBMITTING\n  dispatch grant outstanding: yes - the worker that holds it may still send the request\n  signed dispatch deadline:   2026-06-01T00:11:06.000Z (exchange time; Binance rejects later deliveries)\n  sending worker's result:    none recorded\n  negative lookups:           2; last error: -\n  released on the basis of:   -\n  scheduler's latest verdict: bt1x2l0: outcome unknown after 2 negative lookup(s); the dispatching worker has not reported the result of its request (it may still send it); exchange time is past the dispatch deadline 2026-06-01T00:11:06.000Z, so no further delivery can be accepted, but a delivery before it may still appear; acceptance cannot be excluded. Evidence that releases it: Binance shows the order (then it is booked automatically), or the sending worker's record that Binance rejected it or that it never left the process. No order is sent meanwhile\nNot changed. Operator statements and negative lookups are not evidence that Binance never accepted this order.\nThe scheduler releases it by itself, re-checking Binance at that moment, when one of these exists:\n  - Binance shows the order: it is reconciled and its fills and fees are booked under this client id;\n  - the sending worker's record shows Binance rejected the request;\n  - the sending worker's record shows the request never left the process (connection not established, or the\n    worker lost its session before sending), and exchange time is past the dispatch deadline.\nWithout that evidence the account stays blocked. Keep it paused or disabled, do not trade it by hand, and keep the\nsending worker stopped. If its process is still alive, letting it finish lets it record its result.\nNote: --confirm and --evidence are recorded nowhere and do not release an order.",
+  "resumeAttempt": "1: dispatch authority remains unresolved",
+  "pauseAfterOldWorkerReported": "blk paused",
+  "resume": "blk active"
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x2l0 BUY 0.00093 BTCUSDT @+240s by o-a: ExchangeRejected: Binance -1021: Timestamp for this request is outside of the recvWindow",
+   "bt1x8l0 BUY 0.00093 BTCUSDT @+420s by o-b: FILLED 0.00093"
+  ],
+  "acceptedOrders": [
+   "bt1x8l0 BUY FILLED executed 0.00093"
+  ],
+  "economicPurchases": 1,
+  "exchangeFees": [
+   "bt1x8l0 trade 50000: 9.300000000000001e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x8l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:REJECTED",
+   "bt1x8l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 60.47302375,
+   "BTC": 0.00092907
+  },
+  "ledger": {
+   "BTC": 0.00092907,
+   "USDT": 60.47302375
+  },
+  "peakBtcShare": 0.395,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.50 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 656,
+   "clock": "+60s",
+   "what": "o-a reached hook granted"
+  },
+  {
+   "t_ms": 657,
+   "clock": "+60s",
+   "what": "o-a partitioned (alive, has not observed)"
+  },
+  {
+   "t_ms": 660,
+   "clock": "+60s",
+   "what": "terminated o-a's lock session"
+  },
+  {
+   "t_ms": 875,
+   "clock": "+60s",
+   "what": "CLI pause exit 0",
+   "out": "blk pause pending"
+  },
+  {
+   "t_ms": 1141,
+   "clock": "+180s",
+   "what": "CLI resolve-no-order exit 2",
+   "out": "Note: --confirm and --evidence are recorded nowhere and do not release an order."
+  },
+  {
+   "t_ms": 1349,
+   "clock": "+180s",
+   "what": "CLI resume exit 1",
+   "out": "dispatch authority remains unresolved"
+  },
+  {
+   "t_ms": 1356,
+   "clock": "+240s",
+   "what": "o-a released (still partitioned)"
+  },
+  {
+   "t_ms": 2159,
+   "clock": "+240s",
+   "what": "o-a partition healed"
+  },
+  {
+   "t_ms": 2167,
+   "clock": "+240s",
+   "what": "o-a OBSERVED connection error: Connection terminated unexpectedly"
+  },
+  {
+   "t_ms": 4606,
+   "clock": "+360s",
+   "what": "CLI pause exit 0",
+   "out": "blk paused"
+  },
+  {
+   "t_ms": 4825,
+   "clock": "+360s",
+   "what": "CLI resume exit 0",
+   "out": "blk active"
+  },
+  {
+   "t_ms": 4865,
+   "clock": "+420s",
+   "what": "SIMULATOR newOrder bt1x8l0 BUY from o-b: FILLED 0.00093"
+  }
+ ]
+}
+{
+ "case": "B2b resolve-no-order while an accepted order is temporarily invisible",
+ "checks": [
+  {
+   "name": "resolve-no-order does not finalize the order",
+   "ok": true
+  },
+  {
+   "name": "no conflicting order while acceptance is possible",
+   "ok": true
+  },
+  {
+   "name": "exactly one economic purchase",
+   "ok": true
+  },
+  {
+   "name": "late fill booked exactly once under the original client id",
+   "ok": true
+  },
+  {
+   "name": "fee equals the exchange fee",
+   "ok": true
+  },
+  {
+   "name": "no false deposit/withdrawal",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  },
+  {
+   "name": "peak BTC share within the cap",
+   "ok": true
+  }
+ ],
+ "cli": {
+  "pause": "blk paused",
+  "resolveNoOrder": "Order bt1x2l0 on blk (account paused): local status UNKNOWN\n  dispatch grant outstanding: no\n  signed dispatch deadline:   2026-06-01T00:11:06.000Z (exchange time; Binance rejects later deliveries)\n  sending worker's result:    unknown: POST /api/v3/order: no response within 10000 ms (simulated: accepted and executed, acknowledgment lost)\n  negative lookups:           12; last error: POST /api/v3/order: no response within 10000 ms (simulated: accepted and executed, acknowledgment lost)\n  released on the basis of:   -\n  scheduler's latest verdict: bt1x2l0: outcome unknown after 12 negative lookup(s); dispatch result recorded by the sending worker: unknown: POST /api/v3/order: no response within 10000 ms (simulated: accepted and executed, acknowledgment lost); exchange time is past the dispatch deadline 2026-06-01T00:11:06.000Z, so no further delivery can be accepted, but a delivery before it may still appear; acceptance cannot be excluded. Evidence that releases it: Binance shows the order (then it is booked automatically), or the sending worker's record that Binance rejected it or that it never left the process. No order is sent meanwhile\nNot changed. Operator statements and negative lookups are not evidence that Binance never accepted this order.\nThe scheduler releases it by itself, re-checking Binance at that moment, when one of these exists:\n  - Binance shows the order: it is reconciled and its fills and fees are booked under this client id;\n  - the sending worker's record shows Binance rejected the request;\n  - the sending worker's record shows the request never left the process (connection not established, or the\n    worker lost its session before sending), and exchange time is past the dispatch deadline.\nWithout that evidence the account stays blocked. Keep it paused or disabled, do not trade it by hand, and keep the\nsending worker stopped. If its process is still alive, letting it finish lets it record its result.\nNote: --confirm and --evidence are recorded nowhere and do not release an order.",
+  "resume": "blk active"
+ },
+ "waitingWhileInvisible": {
+  "status": "WAITING",
+  "waiting_for": "bt1x2l0: outcome unknown after 13 negative lookup(s); dispatch result recorded by the sending worker: unknown: POST /api/v3/order: no response within 10000 ms (simulated: accepted and executed, acknowledgment lost); exchange time is past the dispatch deadline 2026-06-01T00:11:06.000Z, so no further delivery can be accepted, but a delivery before it may still appear; acceptance cannot be excluded. Evidence that releases it: Binance shows the order (then it is booked automatically), or the sending worker's record that Binance rejected it or that it never left the process. No order is sent meanwhile"
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x2l0 BUY 0.00093 BTCUSDT @+60s by i-a: ExchangeUnknown: POST /api/v3/order: no response within 10000 ms (simulated: accepted a"
+  ],
+  "acceptedOrders": [
+   "bt1x2l0 BUY FILLED executed 0.00093"
+  ],
+  "economicPurchases": 1,
+  "exchangeFees": [
+   "bt1x2l0 trade 50000: 9.300000000000001e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x2l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 60.47302375,
+   "BTC": 0.00092907
+  },
+  "ledger": {
+   "BTC": 0.00092907,
+   "USDT": 60.47302375
+  },
+  "peakBtcShare": 0.395,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.50 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 798,
+   "clock": "+780s",
+   "what": "i-a stopped"
+  },
+  {
+   "t_ms": 1011,
+   "clock": "+780s",
+   "what": "CLI pause exit 0",
+   "out": "blk paused"
+  },
+  {
+   "t_ms": 1223,
+   "clock": "+780s",
+   "what": "CLI resolve-no-order exit 2",
+   "out": "Note: --confirm and --evidence are recorded nowhere and do not release an order."
+  },
+  {
+   "t_ms": 1436,
+   "clock": "+780s",
+   "what": "CLI resume exit 0",
+   "out": "blk active"
+  }
+ ]
+}
+{
+ "case": "B2c request proven never sent (connection refused)",
+ "checks": [
+  {
+   "name": "original order recovered as never sent (same client id)",
+   "ok": true
+  },
+  {
+   "name": "exactly one economic purchase after recovery",
+   "ok": true
+  },
+  {
+   "name": "no false deposit/withdrawal",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  }
+ ],
+ "cli": {
+  "resolveNoOrder": "Order bt1x2l0 on blk (account active): local status UNKNOWN\n  dispatch grant outstanding: no\n  signed dispatch deadline:   2026-06-01T00:11:06.000Z (exchange time; Binance rejects later deliveries)\n  sending worker's result:    not_sent: POST /api/v3/order: connect ECONNREFUSED (simulated: connection refused, request never sent)\n  negative lookups:           0; last error: POST /api/v3/order: connect ECONNREFUSED (simulated: connection refused, request never sent)\n  released on the basis of:   -\n  scheduler's latest verdict: Waiting for bt1x2l0: UNKNOWN, order outcome or fills unresolved\nNot changed. Operator statements and negative lookups are not evidence that Binance never accepted this order.\nThe scheduler releases it by itself, re-checking Binance at that moment, when one of these exists:\n  - Binance shows the order: it is reconciled and its fills and fees are booked under this client id;\n  - the sending worker's record shows Binance rejected the request;\n  - the sending worker's record shows the request never left the process (connection not established, or the\n    worker lost its session before sending), and exchange time is past the dispatch deadline.\nWithout that evidence the account stays blocked. Keep it paused or disabled, do not trade it by hand, and keep the\nsending worker stopped. If its process is still alive, letting it finish lets it record its result.\nNote: --confirm and --evidence are recorded nowhere and do not release an order."
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x2l0 BUY 0.00093 BTCUSDT @+60s by p-a: ExchangeNotSent: POST /api/v3/order: connect ECONNREFUSED (simulated: connection refuse",
+   "bt1x3l0 BUY 0.00093 BTCUSDT @+120s by p-a: FILLED 0.00093"
+  ],
+  "acceptedOrders": [
+   "bt1x3l0 BUY FILLED executed 0.00093"
+  ],
+  "economicPurchases": 1,
+  "exchangeFees": [
+   "bt1x3l0 trade 50000: 9.300000000000001e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x3l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:NOT_SENT",
+   "bt1x3l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 60.47302375,
+   "BTC": 0.00092907
+  },
+  "ledger": {
+   "BTC": 0.00092907,
+   "USDT": 60.47302375
+  },
+  "peakBtcShare": 0.395,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.50 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 822,
+   "clock": "+60s",
+   "what": "CLI resolve-no-order exit 2",
+   "out": "Note: --confirm and --evidence are recorded nowhere and do not release an order."
+  },
+  {
+   "t_ms": 862,
+   "clock": "+120s",
+   "what": "SIMULATOR newOrder bt1x3l0 BUY from p-a: FILLED 0.00093"
+  }
+ ]
+}
+{
+ "case": "B2d request lost after sending (timeout): no safe automatic recovery",
+ "checks": [
+  {
+   "name": "operator text and negative lookups do not resolve the order",
+   "ok": true
+  },
+  {
+   "name": "no second submission",
+   "ok": true
+  },
+  {
+   "name": "waiting reason names the order and the missing evidence",
+   "ok": true
+  }
+ ],
+ "cli": {
+  "resolveNoOrder": "Order bt1x2l0 on blk (account paused): local status UNKNOWN\n  dispatch grant outstanding: no\n  signed dispatch deadline:   2026-06-01T00:11:06.000Z (exchange time; Binance rejects later deliveries)\n  sending worker's result:    unknown: POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance)\n  negative lookups:           30; last error: POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance)\n  released on the basis of:   -\n  scheduler's latest verdict: bt1x2l0: outcome unknown after 30 negative lookup(s); dispatch result recorded by the sending worker: unknown: POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance); exchange time is past the dispatch deadline 2026-06-01T00:11:06.000Z, so no further delivery can be accepted, but a delivery before it may still appear; acceptance cannot be excluded. Evidence that releases it: Binance shows the order (then it is booked automatically), or the sending worker's record that Binance rejected it or that it never left the process. No order is sent meanwhile\nNot changed. Operator statements and negative lookups are not evidence that Binance never accepted this order.\nThe scheduler releases it by itself, re-checking Binance at that moment, when one of these exists:\n  - Binance shows the order: it is reconciled and its fills and fees are booked under this client id;\n  - the sending worker's record shows Binance rejected the request;\n  - the sending worker's record shows the request never left the process (connection not established, or the\n    worker lost its session before sending), and exchange time is past the dispatch deadline.\nWithout that evidence the account stays blocked. Keep it paused or disabled, do not trade it by hand, and keep the\nsending worker stopped. If its process is still alive, letting it finish lets it record its result.\nNote: --confirm and --evidence are recorded nowhere and do not release an order.",
+  "status": "┌─────────┬────┬───────┬─────────────┬───────────────────┬─────────────┬──────────┬──────────────────────────┬──────────────────────────┐\n│ (index) │ id │ name  │ environment │ strategy_id       │ scope       │ state    │ activated_at             │ last_cycle_at            │\n├─────────┼────┼───────┼─────────────┼───────────────────┼─────────────┼──────────┼──────────────────────────┼──────────────────────────┤\n│ 0       │ 1  │ 'blk' │ 'testnet'   │ 'trend_sma100d@1' │ 'dedicated' │ 'paused' │ 2026-12-07T13:56:40.161Z │ 2026-06-01T00:41:00.000Z │\n└─────────┴────┴───────┴─────────────┴───────────────────┴─────────────┴──────────┴──────────────────────────┴──────────────────────────┘\n┌─────────┬───────┬─────────────────┬───────────┬──────────────────┬─────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────┬───────┬─────────────────────────────────────────────────────────────────────────────────────────────────────┐\n│ (index) │ name  │ client_order_id │ status    │ dispatch_pending │ not_found_count │ send_outcome                                                                                                 │ watch │ last_error                                                                                          │\n├─────────┼───────┼─────────────────┼───────────┼──────────────────┼─────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────┼───────┼─────────────────────────────────────────────────────────────────────────────────────────────────────┤\n│ 0       │ 'blk' │ 'bt1x2l0'       │ 'UNKNOWN' │ false            │ 30              │ 'unknown: POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance)' │ false │ 'POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance)' │\n└─────────┴───────┴─────────────────┴───────────┴──────────────────┴─────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────────┴───────┴─────────────────────────────────────────────────────────────────────────────────────────────────────┘\n┌─────────┬───────┬───────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐\n│ (index) │ name  │ status    │ waiting_for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             │\n├─────────┼───────┼───────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤\n│ 0       │ 'blk' │ 'WAITING' │ \"bt1x2l0: outcome unknown after 30 negative lookup(s); dispatch result recorded by the sending worker: unknown: POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance); exchange time is past the dispatch deadline 2026-06-01T00:11:06.000Z, so no further delivery can be accepted, but a delivery before it may still appear; acceptance cannot be excluded. Evidence that releases it: Binance shows the order (then it is booked automatically), or the sending worker's record that Binance rejected it or that it never left the process. No order is sent meanwhile\" │\n└─────────┴───────┴───────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘\nLIVE_PRODUCTION_ENABLED=false; testnet key file not configured; production key file not configured"
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x2l0 BUY 0.00093 BTCUSDT @+60s by t-a: ExchangeUnknown: POST /api/v3/order: no response within 10000 ms (simulated: request lo"
+  ],
+  "acceptedOrders": [],
+  "economicPurchases": 0,
+  "exchangeFees": [],
+  "bookedFills": [],
+  "externalCashFlows": [
+   "100 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:UNKNOWN"
+  ],
+  "exchangeBalances": {
+   "USDT": 100
+  },
+  "ledger": {
+   "BTC": 0,
+   "USDT": 100
+  },
+  "peakBtcShare": 0,
+  "lastCycle": {
+   "status": "WAITING",
+   "waiting_for": "bt1x2l0: outcome unknown after 30 negative lookup(s); dispatch result recorded by the sending worker: unknown: POST /api/v3/order: no response within 10000 ms (simulated: request lost before reaching Binance); exchange time is past the dispatch deadline 2026-06-01T00:11:06.000Z, so no further delivery can be accepted, but a delivery before it may still appear; acceptance cannot be excluded. Evidence that releases it: Binance shows the order (then it is booked automatically), or the sending worker's record that Binance rejected it or that it never left the process. No order is sent meanwhile"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 1047,
+   "clock": "+1860s",
+   "what": "CLI pause exit 0",
+   "out": "blk paused"
+  },
+  {
+   "t_ms": 1261,
+   "clock": "+1860s",
+   "what": "CLI resolve-no-order exit 2",
+   "out": "Note: --confirm and --evidence are recorded nowhere and do not release an order."
+  },
+  {
+   "t_ms": 1478,
+   "clock": "+1860s",
+   "what": "CLI status exit 0",
+   "out": "LIVE_PRODUCTION_ENABLED=false; testnet key file not configured; production key file not configured"
+  }
+ ]
+}
+{
+ "case": "B2e original worker observed the disconnect and did not send",
+ "checks": [
+  {
+   "name": "Pause confirmed without operator resolution once the worker reported no send",
+   "ok": true
+  },
+  {
+   "name": "exactly one economic purchase",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  }
+ ],
+ "cli": {
+  "pauseWhileGrantOpen": "blk pause pending",
+  "pauseAfter": "blk paused"
+ },
+ "evidence": {
+  "simulatorSubmissions": [
+   "bt1x4l0 BUY 0.00093 BTCUSDT @+180s by x-b: FILLED 0.00093"
+  ],
+  "acceptedOrders": [
+   "bt1x4l0 BUY FILLED executed 0.00093"
+  ],
+  "economicPurchases": 1,
+  "exchangeFees": [
+   "bt1x4l0 trade 50000: 9.300000000000001e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x4l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:NOT_SENT",
+   "bt1x4l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 60.47302375,
+   "BTC": 0.00092907
+  },
+  "ledger": {
+   "BTC": 0.00092907,
+   "USDT": 60.47302375
+  },
+  "peakBtcShare": 0.395,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.50 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ },
+ "timeline": [
+  {
+   "t_ms": 670,
+   "clock": "+60s",
+   "what": "x-a reached hook granted"
+  },
+  {
+   "t_ms": 672,
+   "clock": "+60s",
+   "what": "terminated x-a's lock session"
+  },
+  {
+   "t_ms": 674,
+   "clock": "+60s",
+   "what": "x-a OBSERVED connection error: terminating connection due to administrator command"
+  },
+  {
+   "t_ms": 676,
+   "clock": "+60s",
+   "what": "x-a OBSERVED connection error: Connection terminated unexpectedly"
+  },
+  {
+   "t_ms": 1216,
+   "clock": "+60s",
+   "what": "CLI pause exit 0",
+   "out": "blk pause pending"
+  },
+  {
+   "t_ms": 2082,
+   "clock": "+120s",
+   "what": "CLI pause exit 0",
+   "out": "blk paused"
+  },
+  {
+   "t_ms": 2299,
+   "clock": "+120s",
+   "what": "CLI resume exit 0",
+   "out": "blk active"
+  },
+  {
+   "t_ms": 2344,
+   "clock": "+180s",
+   "what": "SIMULATOR newOrder bt1x4l0 BUY from x-b: FILLED 0.00093"
+  }
+ ]
+}
+migrated 011_live_evidence.sql
+[32m[Nest] 278007  - [39m06/01/2026, 3:31:00 AM [32m    LOG[39m [38;5;3m[Live] [39m[32m[blk] missed interval: no cycle from 2026-06-01T00:11:00.000Z to 2026-06-01T00:31:00.000Z (20 min, 0 daily close(s)); acting on the current valid target only[39m
+[32m[Nest] 278007  - [39m06/01/2026, 3:31:00 AM [32m    LOG[39m [38;5;3m[Live] [39m[32m[blk] order bt1x2l0, recorded as NOT_ACCEPTED (attestation: released by operator statement before migration 011; not exchange evidence), appeared on Binance: FILLED, executed 0.00093; fills booked under its client id (local status FILLED)[39m
+{
+ "case": "B2f order resolved by attestation before the upgrade, then appears with a fill",
+ "checks": [
+  {
+   "name": "while invisible: no false deposit/withdrawal and no order",
+   "ok": true
+  },
+  {
+   "name": "late fill booked exactly once under the original client id",
+   "ok": true
+  },
+  {
+   "name": "fee equals the exchange fee",
+   "ok": true
+  },
+  {
+   "name": "no false deposit/withdrawal",
+   "ok": true
+  },
+  {
+   "name": "ledger equals exchange balances",
+   "ok": true
+  },
+  {
+   "name": "no second purchase",
+   "ok": true
+  }
+ ],
+ "whileInvisible": {
+  "flows": [
+   "100 USDT"
+  ],
+  "cycle": {
+   "status": "WAITING",
+   "waiting_for": "bt1x2l0 was released without exchange evidence and may still fill; the BTC balance differs from the ledger by 0.00092907. Waiting for Binance to show the order before recording a cash flow or sending an order"
+  },
+  "submissions": 0
+ },
+ "evidence": {
+  "simulatorSubmissions": [],
+  "acceptedOrders": [
+   "bt1x2l0 BUY FILLED executed 0.00093"
+  ],
+  "economicPurchases": 1,
+  "exchangeFees": [
+   "bt1x2l0 trade 50000: 9.300000000000001e-7 BTC"
+  ],
+  "bookedFills": [
+   "bt1x2l0 trade 50000: qty 0.00093, fee 9.300000000000001e-7 BTC (0.03953 USDT)"
+  ],
+  "externalCashFlows": [
+   "100 USDT"
+  ],
+  "orders": [
+   "bt1x2l0:FILLED"
+  ],
+  "exchangeBalances": {
+   "USDT": 60.47302375,
+   "BTC": 0.00092907
+  },
+  "ledger": {
+   "BTC": 0.00092907,
+   "USDT": 60.47302375
+  },
+  "peakBtcShare": 0.395,
+  "lastCycle": {
+   "status": "DONE",
+   "waiting_for": "more USDT: the 0.50 USDT order needed is below the 5 USDT exchange minimum"
+  }
+ }
+}
+
+==== SUMMARY
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: first cycle: one buy and one booked fill
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: no deposit/withdrawal recorded
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: ledger not overwritten
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: no further order
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: stale snapshots: cycle waits and says why
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: deposit while lagging: nothing recorded or sent yet
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: partly caught up (fill only): no flow, no order
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: genuine deposit recognised exactly once
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: ledger equals exchange balances
+PASS  B1 stale pre-trade snapshot after a booked fill (account updateTime reported) :: peak BTC share within the 40 % cap
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): no deposit/withdrawal recorded
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): no further order
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: stale (no updateTime): waits and says why
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ambiguous: withdrawal not recorded yet, no order
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ambiguous: waits and says why
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: withdrawal and later deposit each recognised exactly once
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: ledger equals exchange balances
+PASS  B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal :: peak BTC share within the cap
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: no deposit/withdrawal from the lagging balances
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: no further order
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: waits and says why
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: genuine deposit recognised exactly once
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: ledger equals exchange balances
+PASS  B1c snapshot with a current updateTime but pre-trade balances :: peak BTC share within the cap
+PASS  B2a resolve-no-order while the original worker can still dispatch :: resolve-no-order does not finalize the order
+PASS  B2a resolve-no-order while the original worker can still dispatch :: no conflicting order while the old worker can dispatch
+PASS  B2a resolve-no-order while the original worker can still dispatch :: exactly one economic purchase
+PASS  B2a resolve-no-order while the original worker can still dispatch :: no false deposit/withdrawal
+PASS  B2a resolve-no-order while the original worker can still dispatch :: ledger equals exchange balances
+PASS  B2a resolve-no-order while the original worker can still dispatch :: peak BTC share within the cap
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: resolve-no-order does not finalize the order
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: no conflicting order while acceptance is possible
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: exactly one economic purchase
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: late fill booked exactly once under the original client id
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: fee equals the exchange fee
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: no false deposit/withdrawal
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: ledger equals exchange balances
+PASS  B2b resolve-no-order while an accepted order is temporarily invisible :: peak BTC share within the cap
+PASS  B2c request proven never sent (connection refused) :: original order recovered as never sent (same client id)
+PASS  B2c request proven never sent (connection refused) :: exactly one economic purchase after recovery
+PASS  B2c request proven never sent (connection refused) :: no false deposit/withdrawal
+PASS  B2c request proven never sent (connection refused) :: ledger equals exchange balances
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: operator text and negative lookups do not resolve the order
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: no second submission
+PASS  B2d request lost after sending (timeout): no safe automatic recovery :: waiting reason names the order and the missing evidence
+PASS  B2e original worker observed the disconnect and did not send :: Pause confirmed without operator resolution once the worker reported no send
+PASS  B2e original worker observed the disconnect and did not send :: exactly one economic purchase
+PASS  B2e original worker observed the disconnect and did not send :: ledger equals exchange balances
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: while invisible: no false deposit/withdrawal and no order
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: late fill booked exactly once under the original client id
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: fee equals the exchange fee
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: no false deposit/withdrawal
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: ledger equals exchange balances
+PASS  B2f order resolved by attestation before the upgrade, then appears with a fill :: no second purchase
+0 failed check(s)

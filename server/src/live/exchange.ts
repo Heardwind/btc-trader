@@ -105,6 +105,8 @@ export interface SpotExchange {
   readonly environment: 'sim' | 'testnet' | 'production';
   readonly hasCredentials: boolean;
   serverTime(): Promise<number>;
+  /** Timestamp a signed request would carry now (exchange time). */
+  requestTimestamp?(): Promise<number>;
   exchangeInfo(symbols: string[]): Promise<RawSymbol[]>;
   /** All symbols (used to discover a route for an arbitrary deposited asset). */
   allSymbols(): Promise<RawSymbol[]>;

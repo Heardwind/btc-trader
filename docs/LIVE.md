@@ -32,11 +32,18 @@ live account is your decision, not a research recommendation.
    - An `INTENT` row that was never sent becomes `NOT_SENT`.
    - An order is final locally only when its booked trades add up to Binance's executed quantity. Trades come from
      the order response and the trade list, merged and deduplicated by trade id. Until then it is `RECONCILING`.
-   - A negative lookup leaves the order unresolved regardless of elapsed time. The dashboard and CLI identify
-     the order that is blocking trading. See the recovery procedure below for verified nonacceptance.
+   - A negative lookup leaves the order unresolved regardless of elapsed time. It is released only on exchange
+     evidence: Binance shows it, or the worker that made the one dispatch call recorded that Binance rejected it or
+     that the request never left the process (and exchange time is past its signed deadline). See §7.
+   - Orders released without being seen on Binance stay under watch: they are looked up every cycle, and a late
+     fill is booked once under the original client id.
    - While any order is unknown or `RECONCILING`, the cycle stops (`WAITING`): it detects no deposits and **sends
      nothing**. Client ids are never reused.
-2. **Read the account**: balances, commission rates and `canTrade`.
+2. **Read the account**: balances, commission rates and `canTrade`. The snapshot is used only if it cannot predate
+   fills already booked: its `updateTime` must not be older than the newest booked fill or a snapshot already used,
+   and its balances must not sit exactly at their pre-fill level. Without `updateTime`, a snapshot that differs
+   from the ledger after unconfirmed fills is ambiguous. In each case the cycle waits (`WAITING`, with the reason),
+   records no cash flow and sends nothing.
 3. **Detect deposits.** Any balance change not explained by this bot's own recorded fills is an external flow
    (deposit or withdrawal). It is stored once in `live_cash_flows` with its USDT value and the equity just before it.
    The first reconciliation records the starting balances as the initial contribution.
@@ -156,22 +163,34 @@ cd server && DATABASE_URL=postgres://trader:trader@localhost:5434/trader_verify_
 
 ## 7. Unknown orders and upgrade review
 
-An accepted order can be invisible to a lookup after its request expires. An unknown outcome blocks new orders
-and balance-based cash flows across worker restarts, Pause and Disable. Known final orders stay in reconciliation
-until the booked trade quantities match the executed quantity.
+An accepted order can be invisible to a lookup for a while. An unknown outcome blocks new orders and balance-based
+cash flows across worker restarts, Pause and Disable. Known final orders stay in reconciliation until the booked
+trade quantities match the executed quantity.
 
-If an order genuinely never reached the exchange, the account stays blocked until an operator can substantiate
-nonacceptance. Request Pause or Disable, stop the original worker or otherwise establish that it cannot initiate
-the request, and retain independent evidence such as a transport record that proves the request was never sent.
-Elapsed time and missing lookup results alone are insufficient. Record the evidence with the local CLI.
+**Evidence, not statements.** Each order is signed with a timestamp fixed when dispatch is granted and with the
+configured recvWindow; both are stored. Binance rejects a delivery after `timestamp + recvWindow`, so after that
+exchange time a worker that still holds the request can no longer get it accepted. The worker that makes the one
+dispatch call records what it returned (`send_outcome`), even if it has lost its cycle session. The scheduler
+releases an order Binance does not show only when:
+
+- Binance answered that dispatch with a rejection (`REJECTED`), or
+- the request provably never left the process (connection not established, or the worker lost its session before
+  sending) and exchange time is past the signed deadline (`NOT_SENT`, still watched).
+
+A request that timed out after it was sent cannot be shown to be unaccepted: an accepted order may still appear.
+The account stays blocked and shows why. `resolve-no-order` is read-only. It prints the order's grant, signed
+deadline, recorded dispatch result, lookups and the scheduler's verdict, and what evidence would release it:
 
 ```sh
-node dist/live/cli.js resolve-no-order --name ACCOUNT --order CLIENT_ID   --confirm "WORKER STOPPED AND ORDER NOT ACCEPTED CLIENT_ID" --evidence "Independent evidence and how the worker was quiesced"
+node dist/live/cli.js resolve-no-order --name ACCOUNT --order CLIENT_ID
 ```
 
-This is an operator attestation. The CLI checks the account state, obtains its cycle lock, refuses orders with
-known execution evidence, and records the attestation. If the worker cannot be quiesced or the order lacks
-conclusive evidence, keep the account in its waiting state.
+Operator text (`--confirm`, `--evidence`) is not accepted as evidence. Without exchange evidence, keep the account
+paused or disabled, keep the sending worker stopped (or let it finish so it can record its result), and do not
+trade the account by hand.
+
+Migration 011 puts orders released by the former attestation command (`NOT_ACCEPTED`) under watch. While such an
+order is unseen, a change in its base asset waits instead of being recorded as a deposit or withdrawal.
 
 Before applying migration 010, stop workers running the earlier implementation. A mixed-version rollout can
 bypass the dispatch grant. The migration marks previous timeout write-offs and final orders with incomplete
@@ -179,6 +198,19 @@ fill totals as `REVIEW_REQUIRED`. Review exchange history, the recorded fills, c
 before releasing that account. The migration preserves the historical books and leaves corrections to a separate
 operator review.
 
-The simulator covers delayed visibility, stale balances while an outcome is unknown, two-worker takeover and
-connection loss during Pause. It exercises database and scheduler behavior. Exchange-side visibility and
-account freshness still require separately authorized Binance Testnet verification.
+## 8. What the simulator verifies and what needs Spot Testnet
+
+The simulator (`server/review/blockers.cjs`, `server/test/fixtures/live-recovery.cjs`, `server/test/live-exec.test.ts`)
+covers stale and ambiguous account snapshots, worker restarts, partitions and session loss around dispatch, late
+visibility of accepted orders, and the recovery paths above. These assumptions about Binance still need a separately
+authorized Spot Testnet session:
+
+- `GET /api/v3/account` reports `updateTime`, and it is never older than the balances in the same response. A
+  snapshot with a current `updateTime` and lagging balances is caught only when every asset our unconfirmed fills
+  touched sits exactly at its pre-fill level. If such a snapshot already contains a new deposit, it is not caught.
+- Trade times (`time`, `transactTime`) and `updateTime` share Binance's clock.
+- Late deliveries are rejected with -1021 after `timestamp + recvWindow` for `POST /api/v3/order`.
+- The REST client's "never sent" classes (ECONNREFUSED, ENOTFOUND, EAI_AGAIN, EHOSTUNREACH, ENETUNREACH) occur only
+  before any request byte is written.
+- Without `updateTime`, a genuine deposit or withdrawal while fills are unconfirmed keeps the account waiting until a
+  snapshot reports `updateTime` or matches the ledger.

@@ -197,16 +197,17 @@ async function noOrder() {
     await pause();
     await assert.rejects(resolveLiveNoOrder(pool, 'audit', cid, '', 'negative lookups alone'));
     await a.stop();
-    await resolveLiveNoOrder(pool, 'audit', cid, `WORKER STOPPED AND ORDER NOT ACCEPTED ${cid}`, 'Simulator drop before accept; original dispatch returned and worker stopped');
+    // Since migration 011 an operator statement cannot release an order: a timed-out request may have been accepted.
+    await assert.rejects(resolveLiveNoOrder(pool, 'audit', cid, `WORKER STOPPED AND ORDER NOT ACCEPTED ${cid}`, 'Simulator drop before accept; original dispatch returned and worker stopped'), /acceptance cannot be excluded/);
     const resolved = await snapshot();
-    assert.equal(resolved.orders[0].status, 'NOT_ACCEPTED');
-    await admin.resume(id, { socket: { remoteAddress: '127.0.0.1' } });
+    assert.equal(resolved.orders[0].status, 'UNKNOWN');
     later(60000);
     await worker('drop-b').run();
     const final = await snapshot();
-    checkBooks(final, 1, 2, 1);
-    assert.equal(sim.orders.length, 1);
-    show('request proven dropped by simulator and resolved by operator', { waiting, resolved, final });
+    checkBooks(final, 1, 1, 0);
+    assert.equal(sim.orders.length, 0);
+    assert.equal(final.cycles.at(-1).status, 'WAITING');
+    show('request dropped by simulator (timeout): stays blocked; operator statement refused', { waiting, resolved, final });
 }
 async function twoWorkers() {
     await reset();
@@ -343,10 +344,10 @@ async function pauseBroken(asset) {
     await b.run();
     const takeover = await snapshot();
     assert.equal(takeover.dispatches.length, 0);
-    assert.equal(takeover.orders[0].status, 'SUBMITTING');
-    assert.equal((await admin.overview()).accounts[0].state, 'pause pending');
-    const cid = takeover.orders[0].client_order_id;
-    await resolveLiveNoOrder(pool, 'audit', cid, `WORKER STOPPED AND ORDER NOT ACCEPTED ${cid}`, 'Worker exited and simulator received zero submissions for this ID');
+    // The worker that held the grant recorded that it did not send; past the signed deadline the scheduler
+    // releases the order on that evidence, and Pause is confirmed without an operator statement.
+    assert.equal(takeover.orders[0].status, 'NOT_SENT');
+    assert.equal((await admin.overview()).accounts[0].state, 'paused');
     const confirmed = await pause();
     assert.equal(confirmed.state, 'paused');
     await b.run();

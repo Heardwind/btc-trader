@@ -12,7 +12,8 @@
  *   6. USDC deposit                            → USDC → BTC directly (BTCUSDC), rest USDC → USDT
  *   7. partial fill                            → remainder re-planned and completed next cycle
  *   8. accepted-but-unacknowledged order + restart → reconciled from Binance, no duplicate order
- *   9. request lost before acceptance          → waits for independent evidence and explicit operator resolution
+ *   9. request provably never sent (connection refused) → released after the signed dispatch deadline, re-planned
+ *  11. request lost after sending (timeout)     → stays blocked; resolve-no-order explains the missing evidence
  *  10. pause / resume                          → paused cycle sends nothing
  *  H2 account: target cash → a USDT top-up stays USDT; a BTC deposit is sold to USDT.
  *  Invariants after every cycle: ledger == exchange balances; every deposit counted once; one order per clientOrderId.
@@ -25,7 +26,7 @@ import assert from 'assert';
 import { Pool } from 'pg';
 import { loadCandles, upsertCandles } from '../db/candles';
 import { migrate } from '../db/migrate';
-import { activateLiveAccount, createLiveAccount, disableLiveAccount, resolveLiveNoOrder, setLivePause, ACTIVATION_PHRASE } from '../live/accounts';
+import { activateLiveAccount, createLiveAccount, disableLiveAccount, explainLiveOrder, setLivePause, ACTIVATION_PHRASE } from '../live/accounts';
 import { LiveEngine } from '../live/live-engine';
 import { SimExchange } from '../live/sim-exchange';
 import { HOUR_MS } from '../strategy/types';
@@ -46,6 +47,7 @@ async function main() {
 
   let clock = T('2026-12-04T12:00:10Z');
   const ex = new SimExchange();
+  ex.now = () => clock; // exchange time follows the scenario clock (trade times, updateTime, recvWindow)
   const setPrices = () => {
     const btc = closeAt(clock);
     ex.setBook('BTCUSDT', btc, 1);
@@ -165,33 +167,19 @@ async function main() {
   assert.equal(ex.orders.length, before + 1, 'no duplicate order');
   assert.equal(r.flows.length, 0, 'the deposit was already counted; the fill is not a deposit');
 
-  // 9. request lost before acceptance
+  // 9. request provably never sent: the connection was refused, so the request never left the process
   clock += 60_000;
   ex.deposit('USDT', 10);
-  ex.dropNextRequest = true;
-  r = await step('9 deposit 10 USDT, request never reaches Binance', eng, ex, h3);
+  ex.refuseNextConnection = true;
+  r = await step('9 deposit 10 USDT, connection refused (request never sent)', eng, ex, h3);
   assert.equal(r.orders[0].status, 'UNKNOWN');
   const lostOrder = r.orders[0].clientOrderId;
-  clock += 20_000;
-  r = await step('9b 20 s later: still unknown → no new order', eng, ex, h3);
-  assert.equal(r.status, 'WAITING');
-  assert.equal(r.orders.length, 0);
-  clock += 5 * 60_000;
-  r = await step('9c 5 min later: still not visible → still no new order (a lookup can lag acceptance)', eng, ex, h3);
-  assert.equal(r.status, 'WAITING');
-  assert.equal(r.orders.length, 0);
-  clock += 6 * 60_000;
-  r = await step('9d after >10 min and 3 lookups: still unknown', eng, ex, h3);
-  assert.equal(r.status, 'WAITING');
-  assert.equal(r.orders.length, 0);
-  assert.equal(r.flows.length, 0);
   assert(!ex.orders.some((order) => order.clientOrderId === lostOrder));
-  await setLivePause(pool, 'sim-h3', true, 'verify dropped request');
-  await resolveLiveNoOrder(pool, 'sim-h3', lostOrder, `WORKER STOPPED AND ORDER NOT ACCEPTED ${lostOrder}`,
-    'Simulator dropped the request before acceptance, and the dispatch call returned');
-  await setLivePause(pool, 'sim-h3', false, '');
-  r = await step('9e operator attested nonacceptance, then resumed', eng, ex, h3);
+  clock += 20_000;
+  r = await step('9b 20 s later: past the signed dispatch deadline → released as never sent, re-planned', eng, ex, h3);
+  assert(r.notes.some((n) => n.includes(`order ${lostOrder} released as NOT_SENT`)), 'released on the not-sent evidence');
   assert.equal(r.orders.length, 1);
+  assert.equal(r.flows.length, 0);
 
   // 10. pause / resume
   await setLivePause(pool, 'sim-h3', true, 'verification');
@@ -221,6 +209,7 @@ async function main() {
   // H2 account (separate simulated Binance account): target cash.
   await disableLiveAccount(pool, 'sim-h3');
   const ex2 = new SimExchange();
+  ex2.now = () => clock;
   const h2 = await createLiveAccount(pool, { name: 'sim-h2', environment: 'sim', strategyId: 'trend_sma100d@1' });
   await activateLiveAccount(pool, 'sim-h2', ACTIVATION_PHRASE('sim-h2', 'sim'), 'verification scenario');
   const e2 = mkEngine(h2, ex2);
@@ -244,6 +233,26 @@ async function main() {
   console.log(`[H2 BTC deposit] planned ${r.plan!.legs.map((l) => `${l.side} ${l.quantity} ${l.symbol}`).join(', ')}; orders ${r.orders.map((o) => o.status).join(', ')}`);
   assert.equal(r.orders[0].status, 'FILLED');
   assert.equal(r.plan!.legs[0].side, 'SELL', 'H2 cash target: deposited BTC is sold to USDT');
+
+  // 11. request lost after it was sent (timeout): nonacceptance cannot be shown, so the account stays blocked.
+  clock += 60_000;
+  setP2();
+  ex2.deposit('BTC', 0.001);
+  ex2.dropNextRequest = true;
+  r = await e2.cycle('scenario');
+  assert.equal(r.orders[0].status, 'UNKNOWN');
+  const timedOut = r.orders[0].clientOrderId;
+  for (let k = 0; k < 15; k++) {
+    clock += 60_000;
+    setP2();
+    r = await e2.cycle('scenario');
+    assert.equal(r.status, 'WAITING');
+    assert.equal(r.orders.length, 0);
+  }
+  console.log(`[11 timeout, 15 min later] ${r.status}: ${r.waitingFor}`);
+  const why = await explainLiveOrder(pool, 'sim-h2', timedOut);
+  assert.equal(why.released, false);
+  console.log(why.text);
 
   console.log('\nLIVE SCENARIO OK');
   await pool.end();

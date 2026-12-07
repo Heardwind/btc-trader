@@ -182,6 +182,8 @@ describe.skipIf(!DB_URL)('live execution regressions (disposable DB + simulator)
       await eB.cycle('worker-b-while-a-hangs'); // concurrent worker while A is still mid-request
       // Process death: every database session of worker A ends.
       await admin.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='crashA'`);
+      // pg_terminate_backend only signals: wait until the session (and its advisory lock) is really gone.
+      for (let i = 0; i < 500 && (await admin.query(`SELECT 1 FROM pg_stat_activity WHERE application_name='crashA'`)).rowCount; i++) await new Promise((r) => setTimeout(r, 10));
       tick();
       await eB.cycle('worker-b-after-crash');
       tick();

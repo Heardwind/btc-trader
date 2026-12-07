@@ -2,7 +2,7 @@ import { Pool, PoolClient } from 'pg';
 import { Bar, HOUR_MS } from '../strategy/types';
 import { DAY_MS } from '../strategy/daily';
 import { latestDailyCloseBar, standingTarget, StandingTarget } from './allocation';
-import { ExchangeRejected, ExchangeUnknown, OrderState, SpotExchange, Trade } from './exchange';
+import { AccountInfo, ExchangeNotSent, ExchangeRejected, ExchangeUnknown, OrderState, SpotExchange, Trade } from './exchange';
 import { parseSymbol, SymbolRules } from './filters';
 import { LIVE_LOCK_NS, OPEN_LIVE_ORDER, liveTransaction } from './order-safety';
 import { Holding, Leg, Plan, planAllocation, priceUsdt, Ticker } from './live-planner';
@@ -61,6 +61,9 @@ export interface CycleResult {
 
 const FINAL = ['FILLED', 'CANCELED', 'EXPIRED', 'EXPIRED_IN_MATCH', 'REJECTED', 'NOT_ACCEPTED', 'NOT_SENT'];
 const QTY_EPS = 1e-9;
+/** Allowance for Binance's own +1 s timestamp tolerance when deciding that a dispatch window has closed. */
+const DISPATCH_CLOCK_MARGIN_MS = 1000;
+const iso = (ms: number) => new Date(ms).toISOString();
 
 export class LiveEngine {
   readonly now: () => number;
@@ -71,6 +74,8 @@ export class LiveEngine {
     private readonly opts: {
       loadBars: (from: number, to: number) => Promise<Bar[]>;
       now?: () => number;
+      /** recvWindow signed into each order; with the fixed timestamp it bounds when Binance can still accept it. */
+      recvWindowMs?: number;
       /** Production orders additionally need LIVE_PRODUCTION_ENABLED=true; testnet/sim need only state=active. */
       productionEnabled?: boolean;
       log?: (msg: string) => void;
@@ -157,9 +162,9 @@ export class LiveEngine {
     }
     if (!this.ex.hasCredentials) return finish('BLOCKED', `an API key file for ${a.environment} on the server (see docs/LIVE.md); nothing private can be read without it`);
 
-    await this.ex.serverTime().catch(() => undefined);
+    const serverNow = await this.ex.serverTime().catch(() => undefined);
     // 1. Orders first.
-    const unresolved = await this.reconcileOrders(lock, a, notes);
+    const unresolved = await this.reconcileOrders(lock, a, notes, serverNow);
     if (unresolved.length) {
       return finish('WAITING', unresolved.join('; '));
     }
@@ -171,6 +176,10 @@ export class LiveEngine {
     const prior = await this.outstandingOtherAccount(lock, a.id, a.environment);
     if (prior) return finish('WAITING', `${prior}: another account in this environment has an unresolved order`);
 
+    // Orders released without being seen on Binance keep being looked up; a late one is booked before balances.
+    const late = await this.checkWatched(lock, a, notes);
+    if (late) return finish('WAITING', late);
+
     // 2. Balances and external cash flows.
     let acct;
     try {
@@ -180,6 +189,13 @@ export class LiveEngine {
       return finish('ERROR', 'the Binance account endpoint (read failed; retrying next cycle)');
     }
     const holdings: Holding[] = acct.balances.map((b) => ({ asset: b.asset, free: b.free, locked: b.locked }));
+    // A snapshot that may predate our own booked fills is never compared with the ledger, never classified as a
+    // cash flow and never used to size an order.
+    const stale = await this.balanceEvidence(lock, a, acct, holdings);
+    if (stale) {
+      notes.push(stale);
+      return finish('WAITING', stale);
+    }
     const { rules, tickers, avgPrices } = await this.marketFor(holdings.map((h) => h.asset));
     res.flows = await this.detectFlows(lock, a, cycleId, holdings, rules, tickers, notes);
 
@@ -330,7 +346,7 @@ export class LiveEngine {
   // ------------------------------------------------------------------------------------------ orders
 
   /** Resolve every order whose outcome is not final. Returns client ids still unknown. */
-  private async reconcileOrders(lock: PoolClient, a: LiveAccountRow, notes: string[]): Promise<string[]> {
+  private async reconcileOrders(lock: PoolClient, a: LiveAccountRow, notes: string[], serverNow: number | undefined): Promise<string[]> {
     const { rows } = await lock.query(`SELECT * FROM live_orders WHERE account_id=$1 AND ${OPEN_LIVE_ORDER} ORDER BY id`, [a.id]);
     const waiting: string[] = [];
     for (const order of rows) {
@@ -356,10 +372,156 @@ export class LiveEngine {
         if (!FINAL.includes(local)) waiting.push(`${cid}: ${local}; waiting for final status and complete fills`);
         continue;
       }
-      await lock.query(`UPDATE live_orders SET not_found_count=LEAST(not_found_count, 2147483646)+1, updated_at=now() WHERE id=$1`, [order.id]);
-      waiting.push(`${cid}: outcome unknown after ${Number(order.not_found_count) + 1} negative lookup(s); waiting for exchange evidence or operator resolution`);
+      const lookups = Number(order.not_found_count) + 1;
+      // The dispatching call has returned (its worker recorded the result), so no further send can come from it.
+      await lock.query(`UPDATE live_orders SET not_found_count=LEAST(not_found_count, 2147483646)+1, updated_at=now(),
+        dispatch_pending = dispatch_pending AND send_outcome IS NULL WHERE id=$1`, [order.id]);
+      const verdict = nonAcceptance({ ...order, not_found_count: lookups }, serverNow);
+      if (verdict.final) {
+        await lock.query(
+          `UPDATE live_orders SET status=$2, dispatch_pending=false, resolved_at=now(), updated_at=now(), last_error=$3, watch=$4, resolution_basis=$3 WHERE id=$1`,
+          [order.id, verdict.status, verdict.basis, verdict.watch],
+        );
+        notes.push(`order ${cid} released as ${verdict.status}: ${verdict.basis}`);
+        continue;
+      }
+      waiting.push(`${cid}: ${verdict.reason}`);
     }
     return waiting;
+  }
+
+  /** Look up orders released without being seen on Binance. One that appears is booked (once) under its client id. */
+  private async checkWatched(lock: PoolClient, a: LiveAccountRow, notes: string[]): Promise<string | null> {
+    const { rows } = await lock.query(`SELECT * FROM live_orders WHERE account_id=$1 AND watch ORDER BY id DESC LIMIT 50`, [a.id]);
+    const appeared: string[] = [];
+    for (const o of rows) {
+      let st: OrderState | null;
+      try {
+        st = await this.ex.queryOrder(o.symbol, o.client_order_id);
+      } catch {
+        continue; // checked again next cycle
+      }
+      if (!st) continue;
+      const local = await this.applyOrderState(lock, a, o.id, st, null);
+      const msg = `order ${o.client_order_id}, recorded as ${o.status} (${o.resolution_basis}), appeared on Binance: ${st.status}, executed ${st.executedQty}; fills booked under its client id (local status ${local})`;
+      await lock.query(`UPDATE live_orders SET watch=false, last_error=$2, updated_at=now() WHERE id=$1`, [o.id, msg]);
+      await this.event(lock, a, 'error', 'live_late_order', msg);
+      notes.push(msg);
+      appeared.push(o.client_order_id);
+    }
+    return appeared.length ? `${appeared.join(', ')}: released earlier without exchange evidence and now shown by Binance; booked, balances are re-read next cycle` : null;
+  }
+
+  /**
+   * Decide whether an account snapshot can be compared with the ledger. Returns a waiting reason, or null.
+   *  - With Binance's updateTime: the snapshot must not be older than our newest booked fill (exchange trade time)
+   *    nor than a snapshot already used. Otherwise it predates fills we booked: comparing it would invent a
+   *    deposit/withdrawal and size an order from a balance that no longer exists.
+   *  - Without updateTime: after fills not yet confirmed by a snapshot, any difference from the ledger is ambiguous
+   *    (stale snapshot or cash flow). Wait until a snapshot matches the ledger or carries an updateTime.
+   *  - An order released without exchange evidence (attestation) may still fill: a change in its base asset waits.
+   */
+  private async balanceEvidence(lock: PoolClient, a: LiveAccountRow, acct: AccountInfo, holdings: Holding[]): Promise<string | null> {
+    const r = (await lock.query(
+      `SELECT balance_seen_through s, balances_confirmed_through c, (SELECT max(traded_at) FROM live_fills WHERE account_id=$1) f FROM live_accounts WHERE id=$1`,
+      [a.id],
+    )).rows[0];
+    const ms = (v: Date | null) => (v ? new Date(v).getTime() : null);
+    const lastFill = ms(r.f), seen = ms(r.s), confirmed = ms(r.c);
+    const diff = await this.ledgerDiff(lock, a, holdings);
+    const unproven = (await lock.query(
+      `SELECT client_order_id, symbol FROM live_orders WHERE account_id=$1 AND watch AND COALESCE(resolution_basis,'') NOT LIKE 'proof%'`,
+      [a.id],
+    )).rows;
+    for (const o of unproven) {
+      const base = (await this.ex.exchangeInfo([o.symbol])).map(parseSymbol)[0]?.baseAsset;
+      if (base && diff.has(base)) {
+        return `${o.client_order_id} was released without exchange evidence and may still fill; the ${base} balance differs from the ledger by ${diff.get(base)}. Waiting for Binance to show the order before recording a cash flow or sending an order`;
+      }
+    }
+    const t = acct.updateTime;
+    const hasT = typeof t === 'number' && Number.isFinite(t) && t > 0;
+    if (hasT) {
+      const need = Math.max(lastFill ?? 0, seen ?? 0);
+      if (t < need) {
+        const what = lastFill === need ? 'our newest booked fill' : 'a snapshot already used';
+        return `stale account snapshot: its updateTime ${iso(t)} predates ${what} (${iso(need)}); waiting for a current balance. Nothing is recorded as a deposit or withdrawal and no order is sized from it`;
+      }
+    }
+    // Balance signature of a pre-trade snapshot: every asset our unconfirmed fills touched sits exactly at its
+    // pre-fill level. Checked even with a current updateTime, in case a snapshot pairs a current updateTime with
+    // lagging balances. Only the full match counts (a genuine deposit of exactly one traded amount does not match);
+    // a lagging snapshot that also contains a new deposit is therefore not caught here (see docs/LIVE.md §8).
+    const effect = await this.unconfirmedEffect(lock, a.id, confirmed);
+    if (effect.size) {
+      const tol = (x: number) => 1e-8 * Math.max(1, Math.abs(x));
+      const touched = [...effect.entries()].filter(([, e]) => Math.abs(e) > tol(e));
+      const exact = touched.filter(([asset, e]) => Math.abs((diff.get(asset) ?? 0) + e) <= tol(e));
+      if (touched.length && exact.length === touched.length) {
+        return `stale account snapshot: ${exact.map(([k, e]) => `${k} is at its level before our fills (${e > 0 ? '+' : ''}${+e.toFixed(8)} not yet reflected)`).join(', ')} for fills booked up to ${lastFill === null ? '-' : iso(lastFill)}; waiting for a current balance. Nothing is recorded as a deposit or withdrawal and no order is sized from it`;
+      }
+    }
+    if (hasT) {
+      await lock.query(
+        `UPDATE live_accounts SET balance_seen_through=GREATEST(COALESCE(balance_seen_through,$2),$2), balances_confirmed_through=$3 WHERE id=$1`,
+        [a.id, new Date(t), lastFill === null ? null : new Date(lastFill)],
+      );
+      return null;
+    }
+    if (lastFill !== null && (confirmed === null || lastFill > confirmed)) {
+      if (diff.size === 0) {
+        await lock.query(`UPDATE live_accounts SET balances_confirmed_through=$2 WHERE id=$1`, [a.id, new Date(lastFill)]);
+        return null;
+      }
+      const list = [...diff.entries()].map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(', ');
+      return `ambiguous account snapshot: no updateTime, and it differs from the ledger (${list}) after fills booked up to ${iso(lastFill)}; a stale balance cannot be told apart from a deposit or withdrawal. Waiting for a snapshot that matches the ledger or reports updateTime; nothing is recorded or sent`;
+    }
+    return null;
+  }
+
+  /** Net ledger effect (per asset) of fills booked after the last snapshot that confirmed fills. */
+  private async unconfirmedEffect(lock: PoolClient, accountId: number, confirmed: number | null): Promise<Map<string, number>> {
+    const rows = (await lock.query(
+      `SELECT f.symbol, f.side, f.qty, f.quote_qty, f.commission, f.commission_asset FROM live_fills f WHERE f.account_id=$1 AND ($2::timestamptz IS NULL OR f.traded_at > $2)`,
+      [accountId, confirmed === null ? null : new Date(confirmed)],
+    )).rows;
+    const out = new Map<string, number>();
+    const add = (k: string, v: number) => out.set(k, (out.get(k) ?? 0) + v);
+    const rules = new Map<string, SymbolRules>();
+    for (const f of rows) {
+      if (!rules.has(f.symbol)) rules.set(f.symbol, (await this.ex.exchangeInfo([f.symbol])).map(parseSymbol)[0]);
+      const r = rules.get(f.symbol)!;
+      add(r.baseAsset, f.side === 'BUY' ? Number(f.qty) : -Number(f.qty));
+      add(r.quoteAsset, f.side === 'BUY' ? -Number(f.quote_qty) : Number(f.quote_qty));
+      add(f.commission_asset, -Number(f.commission));
+    }
+    return out;
+  }
+
+  /** Managed balances minus the ledger, per asset, beyond rounding. */
+  private async ledgerDiff(lock: PoolClient, a: LiveAccountRow, holdings: Holding[]): Promise<Map<string, number>> {
+    const ledger = new Map<string, number>((await lock.query(`SELECT asset, qty FROM live_ledger WHERE account_id=$1`, [a.id])).rows.map((x) => [x.asset, Number(x.qty)]));
+    const actual = new Map<string, number>(holdings.filter((h) => this.managed(a, h.asset)).map((h) => [h.asset, h.free + h.locked]));
+    const out = new Map<string, number>();
+    for (const asset of new Set([...ledger.keys(), ...actual.keys()])) {
+      const d = (actual.get(asset) ?? 0) - (ledger.get(asset) ?? 0);
+      if (Math.abs(d) > QTY_EPS * Math.max(1, Math.abs(ledger.get(asset) ?? 0))) out.set(asset, Number(d.toFixed(8)));
+    }
+    return out;
+  }
+
+  /** Record what the one dispatch call returned. Used when the cycle session is gone: this is an exchange fact,
+   *  not a decision, and the reconciling worker acts on it. */
+  private async recordSendOutcome(id: number, outcome: string) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      try {
+        await this.pool.query(`UPDATE live_orders SET send_outcome=$2, send_outcome_at=now() WHERE id=$1 AND send_outcome IS NULL`, [id, outcome]);
+        return;
+      } catch {
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+    this.log(`[live ${this.accountId}] could not record the dispatch result for order ${id}: ${outcome}`);
   }
 
   private async outstandingOtherAccount(lock: PoolClient, id: number, environment: LiveAccountRow['environment']): Promise<string | undefined> {
@@ -380,6 +542,10 @@ export class LiveEngine {
     );
     const id = Number(ins.rows[0].id);
     await this.opts.hooks?.beforeDispatch?.(cid, leg);
+    // The request is signed with this timestamp. Binance rejects any delivery after signTs + recvWindow, so the
+    // last moment at which it can still be accepted is known before it is sent.
+    const signTs = this.ex.requestTimestamp ? await this.ex.requestTimestamp() : this.now();
+    const recvWindow = this.opts.recvWindowMs ?? 5000;
     // Pause updates this account row. A committed grant either precedes that update and is visible
     // to Pause, or sees the new state and declines. A disconnected worker cannot issue new grants.
     const blocked = await liveTransaction(lock, async () => {
@@ -388,7 +554,8 @@ export class LiveEngine {
       if (reason) return reason;
       const prior = await this.outstandingOtherAccount(lock, cur.id, cur.environment);
       if (prior) return `${prior}: another account in this environment has an unresolved order`;
-      await lock.query(`UPDATE live_orders SET status='SUBMITTING', dispatch_pending=true, submitted_at=$2, updated_at=now() WHERE id=$1`, [id, new Date(this.now())]);
+      await lock.query(`UPDATE live_orders SET status='SUBMITTING', dispatch_pending=true, submitted_at=$2, sign_timestamp=$3, recv_window_ms=$4, updated_at=now() WHERE id=$1`,
+        [id, new Date(this.now()), signTs, recvWindow]);
       return null;
     });
     if (blocked) {
@@ -397,13 +564,32 @@ export class LiveEngine {
     }
     // This check avoids a send if the disconnect was already observed. Safety does not depend
     // on observing it in time: Pause remains pending until the committed grant is resolved.
-    if (connectionLost()) throw new Error(`Dispatch grant for ${cid} survived connection loss; reconciliation required`);
-    let state: OrderState;
+    if (connectionLost()) {
+      // This worker holds the only grant for this request and will not send it: a fact the reconciler can use.
+      await this.recordSendOutcome(id, 'not_sent: the dispatching worker lost its database session before sending and did not send');
+      throw new Error(`Dispatch grant for ${cid} survived connection loss; reconciliation required`);
+    }
+    let state: OrderState | null = null;
+    let failure: unknown = null;
     try {
-      state = await this.ex.newOrder({ symbol: leg.symbol, side: leg.side, type: 'LIMIT', timeInForce: 'IOC', quantity: leg.quantity, price: leg.price, newClientOrderId: cid });
+      state = await this.ex.newOrder({ symbol: leg.symbol, side: leg.side, type: 'LIMIT', timeInForce: 'IOC', quantity: leg.quantity, price: leg.price, newClientOrderId: cid, timestamp: signTs, recvWindow });
     } catch (error) {
+      failure = error;
+    }
+    const outcome = state ? `accepted: orderId ${state.orderId}, ${state.status}`
+      : failure instanceof ExchangeRejected ? `rejected: Binance ${failure.code} ${failure.message}`
+      : failure instanceof ExchangeNotSent ? `not_sent: ${failure.message}`
+      : `unknown: ${(failure as Error).message}`;
+    try {
+      await lock.query(`UPDATE live_orders SET send_outcome=$2, send_outcome_at=now() WHERE id=$1 AND send_outcome IS NULL`, [id, outcome]);
+    } catch (e) {
+      await this.recordSendOutcome(id, outcome); // the cycle session is gone; keep the exchange fact
+      throw e;
+    }
+    if (!state) {
+      const error = failure as Error;
       const status = error instanceof ExchangeRejected ? 'REJECTED' : 'UNKNOWN';
-      const message = error instanceof ExchangeUnknown || error instanceof ExchangeRejected ? error.message : `unexpected: ${(error as Error).message}`;
+      const message = error instanceof ExchangeUnknown || error instanceof ExchangeRejected || error instanceof ExchangeNotSent ? error.message : `unexpected: ${error.message}`;
       // The one invocation returned. An unknown exchange outcome still blocks the account, but
       // this worker can no longer initiate that request.
       await lock.query(`UPDATE live_orders SET status=$2, dispatch_pending=false, last_error=$3, updated_at=now(),
@@ -497,4 +683,35 @@ export class LiveEngine {
     this.log(`[${a.name}] ${message}`);
     await lock.query(`INSERT INTO system_events (level, kind, message, data) VALUES ($1,$2,$3,$4)`, [level, kind, `[live ${a.name}] ${message}`, JSON.stringify({ accountId: a.id })]).catch(() => undefined);
   }
+}
+
+/**
+ * Exchange evidence that an order Binance does not show was never accepted. Negative lookups alone never qualify:
+ * an accepted order can be invisible for a while. Releasing needs a record from the worker that made the one
+ * dispatch call: Binance rejected it, or the request never left the process (and exchange time has passed the
+ * signed dispatch deadline, so even a misclassified delivery could no longer be accepted).
+ */
+export function nonAcceptance(
+  o: { send_outcome: string | null; sign_timestamp: string | number | null; recv_window_ms: number | null; dispatch_pending: boolean; not_found_count: number; last_error: string | null },
+  serverNow: number | undefined,
+): { final: true; status: 'REJECTED' | 'NOT_SENT'; basis: string; watch: boolean } | { final: false; reason: string } {
+  const out = o.send_outcome;
+  const deadline = o.sign_timestamp != null ? Number(o.sign_timestamp) + Number(o.recv_window_ms ?? 5000) + DISPATCH_CLOCK_MARGIN_MS : null;
+  const closed = deadline !== null && serverNow !== undefined && serverNow > deadline;
+  if (out?.startsWith('rejected:')) {
+    return { final: true, status: 'REJECTED', watch: false, basis: `proof: Binance answered the only dispatch of this order with a rejection (${out.slice(10)})` };
+  }
+  if (out?.startsWith('not_sent:') && closed) {
+    return { final: true, status: 'NOT_SENT', watch: true, basis: `proof: ${out.slice(10)}; Binance shows no such order; exchange time ${iso(serverNow!)} is past the dispatch deadline ${iso(deadline!)}` };
+  }
+  const dispatch = out ? `dispatch result recorded by the sending worker: ${out}`
+    : o.dispatch_pending ? 'the dispatching worker has not reported the result of its request (it may still send it)'
+    : `dispatch result: ${o.last_error ?? 'not recorded'}`;
+  const window = deadline === null ? 'no signed dispatch deadline is recorded (order predates migration 011)'
+    : serverNow === undefined ? `exchange time unavailable; dispatch deadline ${iso(deadline)}`
+    : closed ? `exchange time is past the dispatch deadline ${iso(deadline)}, so no further delivery can be accepted, but a delivery before it may still appear`
+    : `Binance can still accept this request until ${iso(deadline)} (exchange time)`;
+  const proven = out?.startsWith('not_sent:') ? 'the request is recorded as never sent; it is released once the dispatch deadline has passed'
+    : 'acceptance cannot be excluded. Evidence that releases it: Binance shows the order (then it is booked automatically), or the sending worker\'s record that Binance rejected it or that it never left the process';
+  return { final: false, reason: `outcome unknown after ${o.not_found_count} negative lookup(s); ${dispatch}; ${window}; ${proven}. No order is sent meanwhile` };
 }

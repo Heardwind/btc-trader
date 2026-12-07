@@ -211,9 +211,10 @@ const cases = {
     await finish({ staleWaitingReason: staleReason, lagWithDeposit, partly });
   },
 
-  // B1 without updateTime: the evidence is ambiguous; the bot must wait, say why, and send nothing.
+  // B1 without updateTime: a pre-trade snapshot is still recognised by its balance signature; a genuine withdrawal
+  // while fills are unconfirmed is ambiguous: the bot must wait, say why and send nothing until evidence arrives.
   async staleNoUpdateTime() {
-    await reset('B1b stale snapshot when the exchange reports no updateTime (ambiguous evidence)');
+    await reset('B1b no updateTime reported: stale snapshot, then an ambiguous genuine withdrawal');
     const strip = (x) => { const { updateTime, ...rest } = x; return rest; };
     const a = await worker('n-a');
     S.accountView = (x) => strip(x);
@@ -223,19 +224,52 @@ const cases = {
     later(MIN); await a.run();
     S.accountView = () => preTrade;
     for (let k = 0; k < 2; k++) { later(MIN); await a.run(); }
+    const stale = await evidence();
+    check('stale (no updateTime): no deposit/withdrawal recorded', JSON.stringify(stale.externalCashFlows) === JSON.stringify(['100 USDT']), stale.externalCashFlows);
+    check('stale (no updateTime): no further order', stale.simulatorSubmissions.length === 1, stale.simulatorSubmissions);
+    check('stale (no updateTime): waits and says why', stale.lastCycle?.status === 'WAITING' && /stale|ambiguous/i.test(stale.lastCycle?.waiting_for ?? ''), stale.lastCycle);
+    // genuine withdrawal of 5 USDT; snapshots now current but still without updateTime
+    S.sim.balances.get('USDT').free -= 5; S.sim.lastBalanceUpdate = S.clock;
+    S.accountView = (x) => strip(x);
+    for (let k = 0; k < 2; k++) { later(MIN); await a.run(); }
     const ambiguous = await evidence();
-    check('ambiguous: no deposit/withdrawal recorded', JSON.stringify(ambiguous.externalCashFlows) === JSON.stringify(['100 USDT']), ambiguous.externalCashFlows);
-    check('ambiguous: no further order', ambiguous.simulatorSubmissions.length === 1, ambiguous.simulatorSubmissions);
-    check('ambiguous: waits and says why', ambiguous.lastCycle?.status === 'WAITING' && /updateTime|ambiguous|cannot tell/i.test(ambiguous.lastCycle?.waiting_for ?? ''), ambiguous.lastCycle);
-    S.accountView = (x) => strip(x); // catches up, equals the ledger: fills confirmed
+    check('ambiguous: withdrawal not recorded yet, no order', JSON.stringify(ambiguous.externalCashFlows) === JSON.stringify(['100 USDT']) && ambiguous.simulatorSubmissions.length === 1, ambiguous);
+    check('ambiguous: waits and says why', ambiguous.lastCycle?.status === 'WAITING' && /ambiguous|updateTime|cannot be told/i.test(ambiguous.lastCycle?.waiting_for ?? ''), ambiguous.lastCycle);
+    // the exchange reports updateTime again: the withdrawal is recognised once, and a later deposit too
+    S.accountView = null;
     later(MIN); await a.run();
     later(MIN); S.sim.deposit('USDT', 50);
     for (let k = 0; k < 3; k++) { later(MIN); await a.run(); }
     const e = await evidence();
-    check('after the snapshot matched the ledger, a later deposit is recognised once', JSON.stringify(e.externalCashFlows) === JSON.stringify(['100 USDT', '50 USDT']), e.externalCashFlows);
+    check('withdrawal and later deposit each recognised exactly once', JSON.stringify(e.externalCashFlows) === JSON.stringify(['100 USDT', '-5 USDT', '50 USDT']), e.externalCashFlows);
     check('ledger equals exchange balances', booksMatch(e), { ledger: e.ledger, exchange: e.exchangeBalances });
     check('peak BTC share within the cap', e.peakBtcShare <= CAP + 0.01, e.peakBtcShare);
-    await finish({ ambiguousWaitingReason: ambiguous.lastCycle });
+    await finish({ staleWaitingReason: stale.lastCycle, ambiguousWaitingReason: ambiguous.lastCycle });
+  },
+
+  // B1c: the snapshot carries a current updateTime but lagging balances (inconsistent read). Repeated; then a genuine
+  // deposit once balances are current. (A lagging snapshot that already contains a new deposit is not covered.)
+  async staleCurrentUpdateTime() {
+    await reset('B1c snapshot with a current updateTime but pre-trade balances');
+    const a = await worker('c-a');
+    await a.run(); later(MIN);
+    S.sim.deposit('USDT', 100);
+    const preBalances = structuredClone((await S.sim.account()).balances);
+    later(MIN); await a.run();
+    S.accountView = (x) => ({ ...x, updateTime: S.clock, balances: preBalances });
+    for (let k = 0; k < 3; k++) { later(MIN); await a.run(); }
+    const stale = await evidence();
+    later(MIN); S.sim.deposit('USDT', 50);
+    check('no deposit/withdrawal from the lagging balances', JSON.stringify(stale.externalCashFlows) === JSON.stringify(['100 USDT']), stale.externalCashFlows);
+    check('no further order', stale.simulatorSubmissions.length === 1, stale.simulatorSubmissions);
+    check('waits and says why', stale.lastCycle?.status === 'WAITING' && /stale/i.test(stale.lastCycle?.waiting_for ?? ''), stale.lastCycle);
+    S.accountView = null;
+    for (let k = 0; k < 3; k++) { later(MIN); await a.run(); }
+    const e = await evidence();
+    check('genuine deposit recognised exactly once', JSON.stringify(e.externalCashFlows) === JSON.stringify(['100 USDT', '50 USDT']), e.externalCashFlows);
+    check('ledger equals exchange balances', booksMatch(e), { ledger: e.ledger, exchange: e.exchangeBalances });
+    check('peak BTC share within the cap', e.peakBtcShare <= CAP + 0.01, e.peakBtcShare);
+    await finish({ staleWaitingReason: stale.lastCycle });
   },
 
   // B2a: the original worker holds a committed dispatch grant, is partitioned and has not noticed. Recovery must not
