@@ -120,6 +120,9 @@ export class BinanceSpotRest implements SpotExchange {
     }
     if (res.status >= 400) {
       const b = body as { code?: number; msg?: string };
+      if (method === 'POST' && (b.code === -1006 || b.code === -1007)) {
+        throw new ExchangeUnknown(`${method} ${path}: Binance ${b.code}; execution status unknown`);
+      }
       throw new ExchangeRejected(b.code ?? -res.status, b.msg ?? `HTTP ${res.status}`, res.status);
     }
     return body;

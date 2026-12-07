@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import { config } from '../config';
 import { migrate } from '../db/migrate';
-import { ACTIVATION_PHRASE, activateLiveAccount, createLiveAccount, disableLiveAccount, setLivePause } from './accounts';
+import { ACTIVATION_PHRASE, activateLiveAccount, createLiveAccount, disableLiveAccount, resolveLiveNoOrder, setLivePause } from './accounts';
 import { BinanceSpotRest, loadCredentials } from './binance-spot';
 import { parseSymbol } from './filters';
 import { preflight } from './preflight';
@@ -54,13 +54,21 @@ async function main() {
       await activateLiveAccount(pool, a.name, arg('confirm') ?? '', arg('note') ?? 'activated from the CLI');
       console.log(`${a.name} is ACTIVE (${a.environment}, ${a.strategy_id}). Pause any time: node dist/live/cli.js pause --name ${a.name} --reason "..."`);
     } else if (cmd === 'pause' || cmd === 'resume') {
-      await setLivePause(pool, arg('name')!, cmd === 'pause', arg('reason') ?? 'paused from the CLI');
-      console.log(`${arg('name')} ${cmd === 'pause' ? 'paused' : 'resumed'}`);
+      const state = await setLivePause(pool, arg('name')!, cmd === 'pause', arg('reason') ?? 'paused from the CLI');
+      console.log(`${arg('name')} ${state}`);
     } else if (cmd === 'disable') {
-      await disableLiveAccount(pool, arg('name')!);
-      console.log(`${arg('name')} disabled`);
+      console.log(`${arg('name')} ${await disableLiveAccount(pool, arg('name')!)}`);
+    } else if (cmd === 'resolve-no-order') {
+      await resolveLiveNoOrder(pool, arg('name')!, arg('order') ?? '', arg('confirm') ?? '', arg('evidence') ?? '');
+      console.log(`Recorded operator resolution for ${arg('order')}`);
     } else if (cmd === 'status') {
-      console.table((await pool.query(`SELECT id, name, environment, strategy_id, scope, state, activated_at, last_cycle_at FROM live_accounts ORDER BY id`)).rows);
+      console.table((await pool.query(`SELECT id, name, environment, strategy_id, scope, CASE WHEN state <> 'active'
+        AND EXISTS (SELECT 1 FROM live_orders WHERE account_id=live_accounts.id AND dispatch_pending)
+        THEN CASE state WHEN 'paused' THEN 'pause pending' ELSE 'disable pending' END ELSE state END AS state,
+        activated_at, last_cycle_at FROM live_accounts ORDER BY id`)).rows);
+      console.table((await pool.query(`SELECT a.name, o.client_order_id, o.status, o.dispatch_pending, o.not_found_count, o.last_error
+        FROM live_orders o JOIN live_accounts a ON a.id=o.account_id
+        WHERE o.dispatch_pending OR o.status IN ('INTENT','SUBMITTING','NEW','PARTIALLY_FILLED','UNKNOWN','RECONCILING','REVIEW_REQUIRED') ORDER BY o.id`)).rows);
       console.log(`LIVE_PRODUCTION_ENABLED=${config.live.productionEnabled}; testnet key file ${config.live.testnetKeyFile ? 'configured' : 'not configured'}; production key file ${config.live.productionKeyFile ? 'configured' : 'not configured'}`);
     } else if (cmd === 'public-check') {
       const env = (arg('env') ?? 'testnet') as 'testnet' | 'production';
@@ -72,7 +80,7 @@ async function main() {
       const avg = await ex.avgPrice('BTCUSDT');
       console.log(JSON.stringify({ environment: env, serverTime: new Date(t).toISOString(), clockOffsetMs: t - Date.now(), btcusdt: { status: r.status, stepSize: r.stepSize, minQty: r.minQty, tickSize: r.tickSize, minNotional: r.minNotional, applyMinToMarket: r.applyMinToMarket, maxNotional: r.maxNotional, percentPriceBySide: r.percentPrice, orderTypes: r.orderTypes }, book: bk, avgPrice: avg }, null, 2));
     } else {
-      console.log('commands: create | preflight | activate | pause | resume | disable | status | public-check');
+      console.log('commands: create | preflight | activate | pause | resume | disable | resolve-no-order | status | public-check');
     }
   } finally {
     await pool.end();

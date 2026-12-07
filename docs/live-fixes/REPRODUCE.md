@@ -28,3 +28,23 @@ docker stop btc-livefix-pg
 
 `pnpm build` must run first: the Pause tests start `dist/live/cli.js pause|resume` as a separate OS process. Each
 test prints an `[evidence]` line with the orders sent to the simulator, BTC share, recorded flows and booked fills.
+
+## Follow-up recovery regressions
+
+Use separate disposable databases named `recovery_test` and `upgrade_test`. These fixtures create synthetic
+accounts, run the scheduler against a local simulator over IPC, and terminate only their own PostgreSQL sessions.
+The upgrade fixture starts with an empty database and seeds the schema and representative records through migration 009.
+
+```sh
+cd server
+pnpm build
+LIVE_TEST_DATABASE_URL="$DISPOSABLE_SUITE_URL" pnpm exec vitest run --testTimeout=60000 --silent=false
+DATABASE_URL="$DISPOSABLE_RECOVERY_URL" node test/fixtures/live-recovery.cjs
+DATABASE_URL="$DISPOSABLE_UPGRADE_URL" node test/fixtures/live-recovery-upgrade.cjs
+cd ..
+pnpm --filter web build
+```
+
+The recovery fixture emits JSON snapshots with scheduler status, exchange submissions, lookups, order states,
+fills, fees, ledger entries and contributions. Run the project in an offline sandbox so only the disposable
+PostgreSQL endpoint is reachable.

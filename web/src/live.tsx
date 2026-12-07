@@ -59,6 +59,7 @@ export function LiveSection() {
 
 function LiveAccountView({ a }: { a: Account }) {
   const c = a.cycle;
+  const pending = a.state.endsWith(' pending');
   const p = a.performance;
   const [busy, setBusy] = useState<string | null>(null);
   const act = async (what: 'pause' | 'resume' | 'preflight') => {
@@ -66,7 +67,7 @@ function LiveAccountView({ a }: { a: Account }) {
     try {
       const r = await fetch(`/api/live/${a.id}/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: 'paused from the dashboard' }) });
       if (!r.ok) setBusy(`${what} failed: ${(await r.json().catch(() => ({}))).message ?? r.status}`);
-      else setBusy(null);
+      else setBusy((await r.json()).state === 'pause pending' ? 'Pause pending: a previous dispatch grant is unresolved.' : null);
     } catch (e) {
       setBusy(`${what} failed: ${(e as Error).message}`);
     }
@@ -92,14 +93,15 @@ function LiveAccountView({ a }: { a: Account }) {
         </div>
         <div className="muted small" style={{ marginTop: 8 }}>
           Keys: {a.credentials}. {a.productionGate ?? ''} Activated: {a.activatedAt ? time(a.activatedAt) : 'never'}. Last cycle: {a.lastCycleAt ? `${ago(Date.now() - Date.parse(a.lastCycleAt))} ago` : 'never'}.
-          {a.pauseReason && <b> Paused: {a.pauseReason}.</b>}{' '}
+          {pending && <b> A previously granted order can still dispatch. Check the outstanding order below. </b>}
+          {a.pauseReason && <b> {a.state === 'pause pending' ? 'Pause pending' : 'Pause reason'}: {a.pauseReason}.</b>}{' '}
           {a.environment !== 'sim' && (
             <>
               {a.state === 'active' && <button onClick={() => act('pause')}>Pause</button>}
               {a.state === 'paused' && <button onClick={() => act('resume')}>Resume</button>} <button onClick={() => act('preflight')}>Run read-only preflight</button>
             </>
           )}
-          {busy && <span> {busy}</span>}
+          {busy && (!busy.startsWith('Pause pending') || pending || a.state === 'active') && <span> {busy}</span>}
         </div>
         {a.preflight && (
           <div className="small" style={{ marginTop: 6 }}>

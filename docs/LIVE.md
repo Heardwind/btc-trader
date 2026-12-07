@@ -26,14 +26,14 @@ live account is your decision, not a research recommendation.
 ## 2. What it does every cycle (60 s)
 
 0. **One worker per account.** A cycle holds a Postgres advisory lock for its account. A second worker, in this or any
-   other process, gets `BUSY` and does nothing. The lock disappears with its session, so a crashed worker never
-   blocks the account.
+   other process, gets `BUSY` and does nothing. All cycle writes use the session that holds the lock. A worker
+   that loses that connection cannot write through another pooled connection.
 1. **Reconcile first.** Every order that is not final in Postgres is queried on Binance by its client id.
    - An `INTENT` row that was never sent becomes `NOT_SENT`.
    - An order is final locally only when its booked trades add up to Binance's executed quantity. Trades come from
      the order response and the trade list, merged and deduplicated by trade id. Until then it is `RECONCILING`.
-   - An order Binance does not show is declared never accepted (`NOT_ACCEPTED`) only after **10 minutes and 3
-     lookups**, and never if Binance has shown it once. A lookup can lag acceptance.
+   - A negative lookup leaves the order unresolved regardless of elapsed time. The dashboard and CLI identify
+     the order that is blocking trading. See the recovery procedure below for verified nonacceptance.
    - While any order is unknown or `RECONCILING`, the cycle stops (`WAITING`): it detects no deposits and **sends
      nothing**. Client ids are never reused.
 2. **Read the account**: balances, commission rates and `canTrade`.
@@ -44,10 +44,12 @@ live account is your decision, not a research recommendation.
    records how many daily closes were skipped, and the bot acts on the **current** valid target only. It never replays
    old signals at stale prices.
 5. **Plan and send.** Every order, conversions included, goes through one dispatch gate.
-   - The gate share-locks the account row and re-reads its state; only then does it mark the order `SUBMITTING` and
-     send it.
-   - Pause and Disable must update that row, so they wait for an in-flight request. Once Pause returns, nothing more
-     is sent until Resume.
+   - The gate locks the account row, checks its state, and commits a dispatch grant before sending once.
+     The grant survives the worker's database session. If it is still outstanding, Pause or Disable reports
+     `pause pending` or `disable pending`. The request can still dispatch while that state is displayed.
+   - A grant clears when its worker has returned from the exchange call and recorded the result, when reconciliation
+     obtains positive order evidence, or through verified operator resolution. A completed Pause blocks new
+     dispatch. A previously dispatched order may still fill or become visible after Pause.
    - Orders are LIMIT IOC at the best bid/ask ± `maxSlippageBps`, sized by LOT_SIZE, NOTIONAL and
    PERCENT_PRICE_BY_SIDE, with fees taken into account. Each order is written to Postgres as `INTENT` before it is
    sent. Anything too small is skipped, and the reason is stored and shown.
@@ -81,7 +83,9 @@ live account is your decision, not a research recommendation.
   - `maxSlippageBps` (default 25): the maximum price distance from the touch.
   - `maxOrderUsdt` (default none): a per-order cap.
 - **Pause** (CLI, or the dashboard from the server machine only) is stored in Postgres and survives restarts. While
-  paused, the bot still reconciles, records deposits and shows what it would do, but sends nothing.
+  paused, the bot still reconciles and records deposits after outstanding orders are resolved. Disable blocks
+  new grants and keeps outstanding orders on the reconciliation schedule. Accounts using the same environment
+  wait for unresolved orders on an earlier account before processing its shared exchange balance.
 - **Production safety**: the server must run with `LIVE_PRODUCTION_ENABLED=true`, and the account must have been
   activated once with a typed phrase after a passing preflight from the last 24 h. Without the flag the service makes
   no private production call at all.
@@ -150,17 +154,31 @@ docker compose exec db psql -U trader -c "CREATE DATABASE trader_verify_live"
 cd server && DATABASE_URL=postgres://trader:trader@localhost:5434/trader_verify_live node dist/verify/live-scenario.js
 ```
 
-## 7. Execution-safety fixes (branch `fix/live-exec-high-severity`)
+## 7. Unknown orders and upgrade review
 
-These are the three high-severity audit findings. Each has a test in `server/test/live-exec.test.ts` that fails on the
-audited code (`docs/live-fixes/regression-before-fix.txt`) and passes after the fix
-(`docs/live-fixes/regression-after-fix.txt`).
+An accepted order can be invisible to a lookup after its request expires. An unknown outcome blocks new orders
+and balance-based cash flows across worker restarts, Pause and Disable. Known final orders stay in reconciliation
+until the booked trade quantities match the executed quantity.
 
-| # | Defect | Fix |
-|---|---|---|
-| 1 | Two workers recorded the same deposit and both bought (79.5 % BTC under a 40 % cap) | per-account advisory lock for the whole cycle; the dispatch gate runs on the lock's own session |
-| 2 | Lost ack plus an empty trade list: the order was marked FILLED with no fills, and the trade showed up as a BTC deposit and a USDT withdrawal. After recvWindow + 60 s an invisible order was written off and replaced | `RECONCILING` until booked trades equal the executed quantity; response and trade list merged and deduplicated; write-off needs 10 min, 3 lookups and an order never seen |
-| 3 | A worker that read "active" sent an order after Pause committed | dispatch gate: share lock on the account row, state re-read, `SUBMITTING` committed, then send. Pause waits for in-flight requests |
+If an order genuinely never reached the exchange, the account stays blocked until an operator can substantiate
+nonacceptance. Request Pause or Disable, stop the original worker or otherwise establish that it cannot initiate
+the request, and retain independent evidence such as a transport record that proves the request was never sent.
+Elapsed time and missing lookup results alone are insufficient. Record the evidence with the local CLI.
 
-Schema: `009_live_exec_safety.sql` adds `live_orders.exchange_status`, `not_found_count` and `RECONCILING` to the
-open-order index. It is additive only.
+```sh
+node dist/live/cli.js resolve-no-order --name ACCOUNT --order CLIENT_ID   --confirm "WORKER STOPPED AND ORDER NOT ACCEPTED CLIENT_ID" --evidence "Independent evidence and how the worker was quiesced"
+```
+
+This is an operator attestation. The CLI checks the account state, obtains its cycle lock, refuses orders with
+known execution evidence, and records the attestation. If the worker cannot be quiesced or the order lacks
+conclusive evidence, keep the account in its waiting state.
+
+Before applying migration 010, stop workers running the earlier implementation. A mixed-version rollout can
+bypass the dispatch grant. The migration marks previous timeout write-offs and final orders with incomplete
+fill totals as `REVIEW_REQUIRED`. Review exchange history, the recorded fills, contributions and the ledger
+before releasing that account. The migration preserves the historical books and leaves corrections to a separate
+operator review.
+
+The simulator covers delayed visibility, stale balances while an outcome is unknown, two-worker takeover and
+connection loss during Pause. It exercises database and scheduler behavior. Exchange-side visibility and
+account freshness still require separately authorized Binance Testnet verification.

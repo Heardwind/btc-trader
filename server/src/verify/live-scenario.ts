@@ -12,7 +12,7 @@
  *   6. USDC deposit                            → USDC → BTC directly (BTCUSDC), rest USDC → USDT
  *   7. partial fill                            → remainder re-planned and completed next cycle
  *   8. accepted-but-unacknowledged order + restart → reconciled from Binance, no duplicate order
- *   9. request lost before acceptance          → no new order until 10 min and 3 lookups prove it was never accepted
+ *   9. request lost before acceptance          → waits for independent evidence and explicit operator resolution
  *  10. pause / resume                          → paused cycle sends nothing
  *  H2 account: target cash → a USDT top-up stays USDT; a BTC deposit is sold to USDT.
  *  Invariants after every cycle: ledger == exchange balances; every deposit counted once; one order per clientOrderId.
@@ -25,7 +25,7 @@ import assert from 'assert';
 import { Pool } from 'pg';
 import { loadCandles, upsertCandles } from '../db/candles';
 import { migrate } from '../db/migrate';
-import { activateLiveAccount, createLiveAccount, disableLiveAccount, setLivePause, ACTIVATION_PHRASE } from '../live/accounts';
+import { activateLiveAccount, createLiveAccount, disableLiveAccount, resolveLiveNoOrder, setLivePause, ACTIVATION_PHRASE } from '../live/accounts';
 import { LiveEngine } from '../live/live-engine';
 import { SimExchange } from '../live/sim-exchange';
 import { HOUR_MS } from '../strategy/types';
@@ -54,7 +54,7 @@ async function main() {
     ex.setBook('ETHUSDT', 1500, 2);
   };
   const loadBars = (from: number, to: number) => loadCandles(pool, 'binance', 'BTCUSDT', from, to);
-  const mkEngine = (id: number, x: SimExchange) => new LiveEngine(pool, x, id, { loadBars, now: () => clock, recvWindowMs: 5000, log: () => undefined });
+  const mkEngine = (id: number, x: SimExchange) => new LiveEngine(pool, x, id, { loadBars, now: () => clock, log: () => undefined });
 
   const h3 = await createLiveAccount(pool, { name: 'sim-h3', environment: 'sim', strategyId: 'voltarget_50@1' });
   await activateLiveAccount(pool, 'sim-h3', ACTIVATION_PHRASE('sim-h3', 'sim'), 'verification scenario');
@@ -171,6 +171,7 @@ async function main() {
   ex.dropNextRequest = true;
   r = await step('9 deposit 10 USDT, request never reaches Binance', eng, ex, h3);
   assert.equal(r.orders[0].status, 'UNKNOWN');
+  const lostOrder = r.orders[0].clientOrderId;
   clock += 20_000;
   r = await step('9b 20 s later: still unknown → no new order', eng, ex, h3);
   assert.equal(r.status, 'WAITING');
@@ -180,8 +181,16 @@ async function main() {
   assert.equal(r.status, 'WAITING');
   assert.equal(r.orders.length, 0);
   clock += 6 * 60_000;
-  r = await step('9d > 10 min and 3 lookups: proven never accepted → re-plan', eng, ex, h3);
-  assert(r.notes.some((n) => /never accepted/.test(n)));
+  r = await step('9d after >10 min and 3 lookups: still unknown', eng, ex, h3);
+  assert.equal(r.status, 'WAITING');
+  assert.equal(r.orders.length, 0);
+  assert.equal(r.flows.length, 0);
+  assert(!ex.orders.some((order) => order.clientOrderId === lostOrder));
+  await setLivePause(pool, 'sim-h3', true, 'verify dropped request');
+  await resolveLiveNoOrder(pool, 'sim-h3', lostOrder, `WORKER STOPPED AND ORDER NOT ACCEPTED ${lostOrder}`,
+    'Simulator dropped the request before acceptance, and the dispatch call returned');
+  await setLivePause(pool, 'sim-h3', false, '');
+  r = await step('9e operator attested nonacceptance, then resumed', eng, ex, h3);
   assert.equal(r.orders.length, 1);
 
   // 10. pause / resume

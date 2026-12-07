@@ -8,6 +8,7 @@ import { BinanceSpotRest, loadCredentials } from './binance-spot';
 import { SpotExchange } from './exchange';
 import { LiveAccountRow, LiveEngine } from './live-engine';
 import { preflight } from './preflight';
+import { OPEN_LIVE_ORDER } from './order-safety';
 
 /**
  * Runs live accounts on testnet and — only when LIVE_PRODUCTION_ENABLED=true and the account was activated —
@@ -52,7 +53,8 @@ export class LiveService {
     this.busy = true;
     try {
       this.lastTickAt = Date.now();
-      const accts: LiveAccountRow[] = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE state <> 'disabled' AND environment IN ('testnet','production') ORDER BY id`)).rows;
+      const accts: LiveAccountRow[] = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE environment IN ('testnet','production') AND
+          (state <> 'disabled' OR EXISTS (SELECT 1 FROM live_orders WHERE account_id=live_accounts.id AND ${OPEN_LIVE_ORDER})) ORDER BY id`)).rows;
       for (const a of accts) {
         if (a.environment === 'production' && !config.live.productionEnabled) continue; // no private production call at all
         const ex = this.exchangeFor(a.environment);
@@ -61,7 +63,6 @@ export class LiveService {
         if (!e) {
           e = new LiveEngine(this.db.pool, ex, a.id, {
             loadBars: (f, t) => loadCandles(this.db.pool, 'binance', 'BTCUSDT', f, t),
-            recvWindowMs: config.live.recvWindowMs,
             productionEnabled: config.live.productionEnabled,
             log: (m) => this.log.log(m),
           });
@@ -104,12 +105,12 @@ export class LiveController {
   @Get()
   async overview() {
     const q = (sql: string, p: unknown[] = []) => this.db.pool.query(sql, p).then((r) => r.rows);
-    const accounts: LiveAccountRow[] = await q(`SELECT * FROM live_accounts ORDER BY (state <> 'disabled') DESC, id`);
+    const accounts: (LiveAccountRow & { dispatch_pending: boolean })[] = await q(`SELECT *, EXISTS (SELECT 1 FROM live_orders WHERE account_id=live_accounts.id AND dispatch_pending) AS dispatch_pending FROM live_accounts ORDER BY (state <> 'disabled') DESC, id`);
     const out = [];
     for (const a of accounts) {
       const [cycle] = await q(`SELECT * FROM live_cycles WHERE account_id=$1 ORDER BY id DESC LIMIT 1`, [a.id]);
       const flows = await q(`SELECT id, asset, amount, value_usdt, equity_before_usdt, detected_at, cycle_id, source, note FROM live_cash_flows WHERE account_id=$1 ORDER BY id`, [a.id]);
-      const orders = await q(`SELECT id, cycle_id, client_order_id, purpose, symbol, side, price, quantity, status, executed_qty, cumm_quote_qty, reason, last_error, created_at, resolved_at FROM live_orders WHERE account_id=$1 ORDER BY id DESC LIMIT 40`, [a.id]);
+      const orders = await q(`SELECT id, cycle_id, client_order_id, purpose, symbol, side, price, quantity, status, exchange_status, dispatch_pending, not_found_count, executed_qty, cumm_quote_qty, reason, last_error, created_at, resolved_at FROM live_orders WHERE account_id=$1 AND (${OPEN_LIVE_ORDER} OR id IN (SELECT id FROM live_orders WHERE account_id=$1 ORDER BY id DESC LIMIT 40)) ORDER BY id DESC`, [a.id]);
       const fills = await q(`SELECT symbol, side, price, qty, quote_qty, commission, commission_asset, commission_usdt, traded_at FROM live_fills WHERE account_id=$1 ORDER BY id DESC LIMIT 40`, [a.id]);
       const [fees] = await q(`SELECT COALESCE(sum(commission_usdt),0) usdt, count(*)::int n FROM live_fills WHERE account_id=$1`, [a.id]);
       const equity = await q(`SELECT ts, equity_usdt, btc_share, net_contributions FROM live_equity WHERE account_id=$1 AND ts > now() - interval '30 days' ORDER BY ts`, [a.id]);
@@ -138,7 +139,7 @@ export class LiveController {
       const conversions = orders.filter((o) => o.purpose === 'conversion');
       const ex = a.environment === 'sim' ? null : this.live.exchangeFor(a.environment);
       out.push({
-        id: a.id, name: a.name, environment: a.environment, strategyId: a.strategy_id, scope: a.scope, allowlist: a.allowlist, state: a.state,
+        id: a.id, name: a.name, environment: a.environment, strategyId: a.strategy_id, scope: a.scope, allowlist: a.allowlist, state: a.dispatch_pending && a.state !== 'active' ? a.state === 'paused' ? 'pause pending' : 'disable pending' : a.state,
         activatedAt: a.activated_at, pauseReason: a.pause_reason, limits: a.limits, lastCycleAt: a.last_cycle_at,
         credentials: a.environment === 'sim' ? 'simulator' : ex && 'error' in ex ? `not usable: ${ex.error}` : ex?.hasCredentials ? 'key file loaded (server only)' : 'no key file configured',
         productionGate: a.environment !== 'production' ? null : config.live.productionEnabled ? 'LIVE_PRODUCTION_ENABLED=true' : 'LIVE_PRODUCTION_ENABLED is off: no production order can be sent',
@@ -160,8 +161,8 @@ export class LiveController {
   @Post(':id/pause')
   async pause(@Param('id', ParseIntPipe) id: number, @Body() body: { reason?: string }, @Req() req: Request) {
     localOnly(req);
-    await setLivePause(this.db.pool, id, true, body?.reason || 'paused from the dashboard');
-    return { ok: true };
+    const state = await setLivePause(this.db.pool, id, true, body?.reason || 'paused from the dashboard');
+    return { ok: true, state };
   }
 
   @Post(':id/resume')
