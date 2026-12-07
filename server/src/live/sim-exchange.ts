@@ -44,6 +44,22 @@ export class SimExchange implements SpotExchange {
   dropNextRequest = false;
   calls: string[] = [];
   symbols: RawSymbol[] = SIM_SYMBOLS;
+  // ---- test seams (all neutral by default) ----
+  /** Exchange clock (defaults to the wall clock). */
+  now: () => number = () => Date.now();
+  /** An accepted order becomes visible to queryOrder only this long after acceptance. */
+  visibilityDelayMs = 0;
+  /** Split each execution into this many trades. */
+  tradesPerOrder = 1;
+  /** Filter / duplicate / truncate what myTrades returns (e.g. a lagging or repeating trade list). */
+  tradeView: ((orderId: number, trades: Trade[]) => Trade[]) | null = null;
+  /** The next newOrder is executed, then the call never returns (the caller's process dies mid-request). */
+  hangAfterNextAccept = false;
+  /** Awaited at the start of account() / newOrder(), to interleave concurrent workers deterministically. */
+  beforeAccount: (() => Promise<void>) | null = null;
+  beforeNewOrder: ((o: NewOrder) => Promise<void>) | null = null;
+  /** Exchange time at which each order was accepted (by client id). */
+  acceptedAt = new Map<string, number>();
 
   private rules(symbol: string): SymbolRules {
     const s = this.symbols.find((x) => x.symbol === symbol);
@@ -62,7 +78,7 @@ export class SimExchange implements SpotExchange {
   }
 
   async serverTime() {
-    return Date.now();
+    return this.now();
   }
   async exchangeInfo(symbols: string[]) {
     return this.symbols.filter((s) => symbols.includes(s.symbol));
@@ -79,6 +95,7 @@ export class SimExchange implements SpotExchange {
   }
   async account(): Promise<AccountInfo> {
     this.calls.push('account');
+    if (this.beforeAccount) await this.beforeAccount();
     return {
       canTrade: true, canWithdraw: false, canDeposit: true, accountType: 'SPOT', permissions: ['SPOT'], takerCommission: this.takerFee, makerCommission: this.takerFee,
       balances: [...this.balances.entries()].filter(([, b]) => b.free + b.locked > 0).map(([asset, b]) => ({ asset, free: b.free, locked: b.locked })),
@@ -94,14 +111,17 @@ export class SimExchange implements SpotExchange {
     this.calls.push(`query:${clientOrderId}`);
     const o = [...this.orders].reverse().find((x) => x.symbol === symbol && x.clientOrderId === clientOrderId);
     if (!o) return null;
+    if (this.now() < (this.acceptedAt.get(o.clientOrderId) ?? 0) + this.visibilityDelayMs) return null; // not visible yet
     const { trades, ...rest } = o;
     return rest;
   }
   async myTrades(symbol: string, orderId: number) {
-    return this.orders.find((o) => o.symbol === symbol && o.orderId === orderId)?.trades ?? [];
+    const all = this.orders.find((o) => o.symbol === symbol && o.orderId === orderId)?.trades ?? [];
+    return this.tradeView ? this.tradeView(orderId, all) : all;
   }
 
   async newOrder(o: NewOrder): Promise<OrderState> {
+    if (this.beforeNewOrder) await this.beforeNewOrder(o);
     this.calls.push(`order:${o.newClientOrderId}`);
     if (this.dropNextRequest) {
       this.dropNextRequest = false;
@@ -142,15 +162,27 @@ export class SimExchange implements SpotExchange {
       }
       this.balances.set(r.baseAsset, base);
       this.balances.set(r.quoteAsset, quote);
-      trades.push({ symbol: o.symbol, id: this.nextTradeId++, orderId: this.nextOrderId, price: px, qty: execQty, quoteQty, commission, commissionAsset, time: Date.now(), isBuyer: o.side === 'BUY' });
+      // Split into tradesPerOrder trades on the lot step (the last one takes the remainder); totals are unchanged.
+      const n = Math.max(1, Math.min(this.tradesPerOrder, Math.round(execQty / Number(r.stepSize))));
+      const part = Number(floorToStep(execQty / n, r.stepSize));
+      for (let k = 0; k < n; k++) {
+        const q = k < n - 1 ? part : Number((execQty - part * (n - 1)).toFixed(8));
+        const share = q / execQty;
+        trades.push({ symbol: o.symbol, id: this.nextTradeId++, orderId: this.nextOrderId, price: px, qty: q, quoteQty: quoteQty * share, commission: commission * share, commissionAsset, time: this.now(), isBuyer: o.side === 'BUY' });
+      }
     }
     const state: OrderState & { trades: Trade[] } = {
       symbol: o.symbol, orderId: this.nextOrderId++, clientOrderId: o.newClientOrderId, side: o.side, type: o.type, price,
       status: execQty === 0 ? 'EXPIRED' : execQty < qty ? 'EXPIRED' : 'FILLED', // IOC: any unfilled remainder expires
-      origQty: qty, executedQty: execQty, cummulativeQuoteQty: trades.reduce((a, t) => a + t.quoteQty, 0), time: Date.now(),
+      origQty: qty, executedQty: execQty, cummulativeQuoteQty: trades.reduce((a, t) => a + t.quoteQty, 0), time: this.now(),
       fills: trades.map((t) => ({ tradeId: t.id, price: t.price, qty: t.qty, commission: t.commission, commissionAsset: t.commissionAsset })), trades,
     };
     this.orders.push(state);
+    this.acceptedAt.set(o.newClientOrderId, this.now());
+    if (this.hangAfterNextAccept) {
+      this.hangAfterNextAccept = false;
+      return new Promise<OrderState>(() => undefined); // accepted and executed; the caller never hears back
+    }
     if (this.loseNextAck) {
       this.loseNextAck = false;
       throw new ExchangeUnknown('POST /api/v3/order: no response within 10000 ms (simulated: accepted and executed, acknowledgment lost)');

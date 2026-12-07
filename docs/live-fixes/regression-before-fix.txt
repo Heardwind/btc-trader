@@ -1,0 +1,169 @@
+
+ RUN  v5.1.2 /home/artem/Desktop/Dev/btc-trader-live-fixes/server
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > two workers see the same 100 USDT deposit: one contribution, one purchase, exposure stays at the 40 % cap
+[evidence] 1a right after the two concurrent cycles | sent to exchange: 2 | executed: 2 | BTC share: 79.5 % | recorded flows: [100 USDT, 100 USDT] | booked fills: 2 of 2 | local orders: [bt1x3l0:FILLED, bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > two workers see the same 100 USDT deposit: one contribution, one purchase, exposure stays at the 40 % cap
+[evidence] 1a two workers | sent to exchange: 3 | executed: 3 | BTC share: 40.2 % | recorded flows: [100 USDT, 100 USDT] | booked fills: 3 of 3 | local orders: [bt1x3l0:FILLED, bt1x2l0:FILLED, bt1x4l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > worker crashes after Binance accepted its order but before recording it; the other worker neither re-buys nor books a deposit
+[evidence] 1b crash after accept | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > two genuine deposits of the same amount are both recognised (also when two workers run)
+[evidence] 1c two equal deposits | sent to exchange: 2 | executed: 2 | BTC share: 39.8 % | recorded flows: [100 USDT, 100 USDT] | booked fills: 2 of 2 | local orders: [bt1x2l0:FILLED, bt1x3l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > order invisible for 150 s after a lost ack: no replacement, no fake flows, booked once it appears
+[evidence] 2a at +70 s | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT, 0.00084915 BTC, -39.77773879 USDT] | booked fills: 0 of 1 | local orders: [bt1x2l0:NOT_ACCEPTED] | {"status":"DONE","flows":[{"asset":"BTC","amount":0.0008491499999999999,"valueUsdt":39.73597425},{"asset":"USDT","amount":-39.777738787500006,"valueUsdt":-39.777738787500006}]}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > empty, then partial, then duplicated trade lists across a restart: every fill booked once, never a deposit or withdrawal
+[evidence] 2b after empty trade list | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT, 0.00084915 BTC, -39.77773879 USDT] | booked fills: 0 of 3 | local orders: [bt1x2l0:FILLED] | {"status":"DONE"}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > acknowledged order whose fills arrive twice (response + repeated trade list) is booked once
+[evidence] 2c duplicate delivery | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 2 of 2 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > worker stopped right before dispatching a rebalance (USDT → BTC); Pause confirmed from another process; released worker sends nothing
+[evidence] 3 race (rebalance (USDT → BTC)) | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED] | {"returned":["FILLED"]}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > worker stopped right before dispatching a conversion (USDC → BTC); Pause confirmed from another process; released worker sends nothing
+[evidence] 3 race (conversion (USDC → BTC)) | sent to exchange: 2 | executed: 2 | BTC share: 39.0 % | recorded flows: [30 USDC] | booked fills: 2 of 2 | local orders: [bt1x2l0:FILLED, bt1x2l1:FILLED] | {"returned":["FILLED","FILLED"]}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > Pause while an earlier order awaits confirmation: it is still reconciled; nothing new is sent until Resume
+[evidence] 3c paused with an order awaiting confirmation | sent to exchange: 1 | executed: 1 | BTC share: 26.5 % | recorded flows: [100 USDT, 50 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED] | {"status":"PAUSED"}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > Pause issued while an order is in flight returns only after that send; nothing is sent after Pause succeeds
+[evidence] 3d pause during in-flight send | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED] | {"orderSentMsBeforePauseReturned":-2302}
+
+ ❯ test/live-exec.test.ts (10 tests | 6 failed) 4004ms
+   ❯ live execution regressions (disposable DB + simulator) (10)
+     ❯ 1. concurrent workers and deposit recognition (3)
+       × two workers see the same 100 USDT deposit: one contribution, one purchase, exposure stays at the 40 % cap 127ms
+     ❯ 2. lost acknowledgement and incomplete fills (3)
+       × order invisible for 150 s after a lost ack: no replacement, no fake flows, booked once it appears 47ms
+       × empty, then partial, then duplicated trade lists across a restart: every fill booked once, never a deposit or withdrawal 46ms
+     ❯ 3. Pause and dispatch (4)
+       × worker stopped right before dispatching a rebalance (USDT → BTC); Pause confirmed from another process; released worker sends nothing 242ms
+       × worker stopped right before dispatching a conversion (USDC → BTC); Pause confirmed from another process; released worker sends nothing 244ms
+       × Pause issued while an order is in flight returns only after that send; nothing is sent after Pause succeeds 2560ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > two workers see the same 100 USDT deposit: one contribution, one purchase, exposure stays at the 40 % cap
+AssertionError: expected 0.7953838617824462 to be less than 0.41
+ ❯ test/live-exec.test.ts:160:30
+    158|       await evidence('1a two workers', id, sim);
+    159|
+    160|       expect(shareAfterRace).toBeLessThan(0.41); // exposure never exc…
+       |                              ^
+    161|       expect(await deposits(id)).toEqual([{ asset: 'USDT', amount: 100…
+    162|       expect(executed(sim)).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > order invisible for 150 s after a lost ack: no replacement, no fake flows, booked once it appears
+AssertionError: expected 'DONE' to be 'WAITING' // Object.is equality
+
+Expected: "WAITING"
+Received: "DONE"
+
+ ❯ test/live-exec.test.ts:239:26
+    237|         const r = await e.cycle('poll');
+    238|         if (r.status !== 'WAITING') await evidence(`2a at +${(clock - …
+    239|         expect(r.status).toBe('WAITING');
+       |                          ^
+    240|         expect(sentOrders(sim)).toHaveLength(1);
+    241|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > empty, then partial, then duplicated trade lists across a restart: every fill booked once, never a deposit or withdrawal
+AssertionError: expected [ { asset: 'BTC', …(2) }, …(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "amount": 0.0008491499999999999,
++     "asset": "BTC",
++     "valueUsdt": 39.73597425,
++   },
++   {
++     "amount": -39.777738787500006,
++     "asset": "USDT",
++     "valueUsdt": -39.777738787500006,
++   },
++ ]
+
+ ❯ test/live-exec.test.ts:269:24
+    267|       const r1 = await e.cycle('empty-trade-list'); // Binance says FI…
+    268|       await evidence('2b after empty trade list', id, sim, { status: r…
+    269|       expect(r1.flows).toEqual([]);
+       |                        ^
+    270|       expect(r1.status).toBe('WAITING');
+    271|       expect(await fills(id)).toHaveLength(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > worker stopped right before dispatching a rebalance (USDT → BTC); Pause confirmed from another process; released worker sends nothing
+AssertionError: expected [ 'order:bt1x2l0' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "order:bt1x2l0",
++ ]
+
+ ❯ test/live-exec.test.ts:348:33
+    346|         await evidence(`3 race (${path})`, id, sim, { returned: r.orde…
+    347|
+    348|         expect(sentOrders(sim)).toEqual([]);
+       |                                 ^
+    349|         expect(r.orders.every((o) => o.status === 'NOT_SENT')).toBe(tr…
+    350|         // Resume: the account trades again.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > worker stopped right before dispatching a conversion (USDC → BTC); Pause confirmed from another process; released worker sends nothing
+AssertionError: expected [ 'order:bt1x2l0', 'order:bt1x2l1' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "order:bt1x2l0",
++   "order:bt1x2l1",
++ ]
+
+ ❯ test/live-exec.test.ts:348:33
+    346|         await evidence(`3 race (${path})`, id, sim, { returned: r.orde…
+    347|
+    348|         expect(sentOrders(sim)).toEqual([]);
+       |                                 ^
+    349|         expect(r.orders.every((o) => o.status === 'NOT_SENT')).toBe(tr…
+    350|         // Resume: the account trades again.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > Pause issued while an order is in flight returns only after that send; nothing is sent after Pause succeeds
+AssertionError: expected 1796640811862 to be less than 1796640809560
+ ❯ test/live-exec.test.ts:410:25
+    408|       expect(p.code, p.out).toBe(0);
+    409|       expect(sentAt).toHaveLength(1);
+    410|       expect(sentAt[0]).toBeLessThan(p.doneAt); // the in-flight order…
+       |                         ^
+    411|       sim.beforeNewOrder = null;
+    412|       sim.deposit('USDT', 100);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 4 passed (10)
+   Start at  12:53:27
+   Duration  4.46s (tests 96%, transform 3%, import 2%)
+

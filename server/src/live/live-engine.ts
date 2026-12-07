@@ -71,6 +71,8 @@ export class LiveEngine {
       /** Production orders additionally need LIVE_PRODUCTION_ENABLED=true; testnet/sim need only state=active. */
       productionEnabled?: boolean;
       log?: (msg: string) => void;
+      /** Test seam: awaited immediately before an order is dispatched to the exchange. No effect when unset. */
+      hooks?: { beforeDispatch?: (clientOrderId: string, leg: Leg) => Promise<void> };
     },
   ) {
     this.now = opts.now ?? (() => Date.now());
@@ -335,6 +337,7 @@ export class LiveEngine {
     );
     const id = Number(ins.rows[0].id);
     await this.pool.query(`UPDATE live_orders SET status='SUBMITTING', submitted_at=$2, updated_at=now() WHERE id=$1`, [id, new Date(this.now())]);
+    await this.opts.hooks?.beforeDispatch?.(cid, leg);
     try {
       const st = await this.ex.newOrder({ symbol: leg.symbol, side: leg.side, type: 'LIMIT', timeInForce: 'IOC', quantity: leg.quantity, price: leg.price, newClientOrderId: cid });
       await this.applyOrderState(a, id, st, st.fills ?? null);
