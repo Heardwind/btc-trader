@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { usePoll } from './api';
 import { ago, btc, DASH, pct, signedUsd, time, usd } from './format';
+import { LiveBtcChart, LiveDoing, LiveFeed, liveColor, LiveWorth } from './live-view';
 import { ConnectForm, ConnInfo, CredStatus, operatorPost, SimulatorBanner, StrategyInfo, StrategyPicker, useConnInfo } from './connect';
 
 /* Live execution (docs/LIVE.md): separate from the paper portfolios. Controls (connect, start testnet, pause / resume /
@@ -73,17 +74,30 @@ export function LiveSection() {
       )}
       {accts.length > 0 && (
         <nav className="tabs" aria-label="Live account">
-          {accts.map((x) => (
-            <button key={x.id} className={x.id === a?.id ? 'tab active' : 'tab'} onClick={() => setSel(x.id)}>
-              {x.name} <span className={`status s-${x.state}`}>{x.environment} · {x.state}</span>
-            </button>
-          ))}
+          {accts.map((x) => {
+            const pnl = x.performance.tradingPnlUsdt;
+            const r = pnl !== null && x.performance.netContributionsUsdt > 0 ? pnl / x.performance.netContributionsUsdt : null;
+            return (
+              <button key={x.id} className={x.id === a?.id ? 'tab active' : 'tab'} onClick={() => setSel(x.id)}>
+                <i className="dot" style={{ background: liveColor(x.id) }} />
+                {x.name} <span className="muted small">{x.strategy?.tag ?? x.strategyId}</span>
+                <span className={`status s-${x.state}`}>{x.environment === 'production' ? 'PRODUCTION' : x.environment} · {x.state}</span>
+                <span className={pnl !== null && pnl < 0 ? 'neg' : 'pos'}>{pct(r, 2, true)}</span>
+              </button>
+            );
+          })}
           {freeEnv && !connecting && <button className="tab" onClick={() => setConnecting({})}>+ Connect Binance</button>}
         </nav>
       )}
       {a && !connecting && (
         <>
           <ConnectionCard a={a} info={conn.info} onChanged={refresh} onReplace={() => setConnecting({ fixed: { environment: a.environment as 'testnet' | 'production', name: a.name, strategyId: a.strategyId } })} />
+          <LiveWorth a={a} />
+          <div className="grid-2">
+            <LiveDoing a={a} />
+            <LiveFeed a={a} />
+          </div>
+          <LiveBtcChart a={a} />
           <LiveAccountView a={a} />
         </>
       )}
@@ -165,7 +179,6 @@ function ConnectionCard({ a, info, onChanged, onReplace }: { a: Account; info: C
 function LiveAccountView({ a }: { a: Account }) {
   const c = a.cycle;
   const pending = a.state.endsWith(' pending');
-  const p = a.performance;
   const [busy, setBusy] = useState<string | null>(null);
   const act = async (what: 'pause' | 'resume' | 'preflight') => {
     setBusy(what);
@@ -182,19 +195,12 @@ function LiveAccountView({ a }: { a: Account }) {
       <div className="panel">
         <div className="panel-head">
           <h2>
-            {a.name} <span className={`status s-${a.state}`}>{a.state}</span>
+            Execution details · {a.name} <span className={`status s-${a.state}`}>{a.state}</span>
           </h2>
           <span className="muted small">
             {a.environment.toUpperCase()} · {a.strategy ? `${a.strategy.tag} · ${a.strategy.name.replace(new RegExp(`^${a.strategy.tag} `), '')}` : a.strategyId} · scope {a.scope}
             {a.scope === 'allowlist' ? ` (${a.allowlist.join(', ')})` : ' (whole account)'}
           </span>
-        </div>
-        <div className="cards">
-          <Kpi label="Bot is waiting for" value={c?.status ?? DASH} sub={c ? c.waitingFor ?? 'nothing: the last cycle completed its orders' : a.state === 'disabled' ? 'activation' : 'its first cycle'} />
-          <Kpi label={a.strategy?.kind === 'ladder' ? 'BTC share (lots decide, no target share)' : 'BTC share: now → target'} value={a.strategy?.kind === 'ladder' ? pct(a.now.btcShare, 1) : `${pct(a.now.btcShare, 1)} → ${pct(c?.targetShare ?? null, 1)}`} sub={c?.asOfDailyClose ? `target from the ${time(c.asOfDailyClose)} daily close` : undefined} />
-          <Kpi label="Managed equity" value={usd(p.equityUsdt)} sub={`net contributions ${usd(p.netContributionsUsdt)}`} />
-          <Kpi label="Trading P&L (excl. deposits)" value={signedUsd(p.tradingPnlUsdt)} sub={`time-weighted return ${pct(p.timeWeightedReturn, 2, true)}`} />
-          <Kpi label="Fees paid" value={usd(p.feesUsdt)} sub={`${p.fills} fill(s)`} />
         </div>
         <div className="muted small" style={{ marginTop: 8 }}>
           Keys: {a.credentials}. {a.productionGate ?? ''} Activated: {a.activatedAt ? time(a.activatedAt) : 'never'}. Last cycle: {a.lastCycleAt ? ago(Date.now() - Date.parse(a.lastCycleAt)) : 'never'}.

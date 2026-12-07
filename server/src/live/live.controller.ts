@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Logger, Param, ParseIntPipe, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Logger, Param, ParseIntPipe, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { config } from '../config';
 import { loadCandles } from '../db/candles';
@@ -10,6 +10,7 @@ import { LiveAccountRow, LiveEngine } from './live-engine';
 import { preflight } from './preflight';
 import { OPEN_LIVE_ORDER } from './order-safety';
 import { liveStrategyCatalog } from './allocation';
+import { liveEquityView, liveFeedView, liveFillsView, liveStateView } from './live-views';
 
 /**
  * Runs live accounts on testnet and — only when LIVE_PRODUCTION_ENABLED=true and the account was activated —
@@ -194,6 +195,34 @@ export class LiveController {
       });
     }
     return { productionEnabled: config.live.productionEnabled, paperMode: config.mode, cycleMs: config.live.cycleMs, lastTickAt: this.live.lastTickAt, accounts: out };
+  }
+
+  private async acct(id: number): Promise<LiveAccountRow> {
+    const a = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE id=$1`, [id])).rows[0];
+    if (!a) throw new BadRequestException('no such account');
+    return a;
+  }
+
+  /** Read-only views for the Spot-like Live tab (database only; no exchange call). */
+  @Get(':id/state')
+  async state(@Param('id', ParseIntPipe) id: number) {
+    return liveStateView(this.db.pool, await this.acct(id));
+  }
+
+  @Get(':id/equity')
+  async equity(@Param('id', ParseIntPipe) id: number, @Query('range') range?: string) {
+    return liveEquityView(this.db.pool, (await this.acct(id)).id, range ?? 'all');
+  }
+
+  @Get(':id/feed')
+  async feed(@Param('id', ParseIntPipe) id: number) {
+    const a = await this.acct(id);
+    return liveFeedView(this.db.pool, a.id, a.name);
+  }
+
+  @Get(':id/fills')
+  async fills(@Param('id', ParseIntPipe) id: number) {
+    return liveFillsView(this.db.pool, (await this.acct(id)).id);
   }
 
   @Post(':id/pause')
