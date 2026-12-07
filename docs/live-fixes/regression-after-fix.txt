@@ -1,0 +1,45 @@
+
+ RUN  v5.1.2 /home/artem/Desktop/Dev/btc-trader-live-fixes/server
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > two workers see the same 100 USDT deposit: one contribution, one purchase, exposure stays at the 40 % cap
+[evidence] 1a right after the two concurrent cycles | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > two workers see the same 100 USDT deposit: one contribution, one purchase, exposure stays at the 40 % cap
+[evidence] 1a two workers | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > worker crashes after Binance accepted its order but before recording it; the other worker neither re-buys nor books a deposit
+[evidence] 1b crash after accept | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 1. concurrent workers and deposit recognition > two genuine deposits of the same amount are both recognised (also when two workers run)
+[evidence] 1c two equal deposits | sent to exchange: 2 | executed: 2 | BTC share: 39.8 % | recorded flows: [100 USDT, 100 USDT] | booked fills: 2 of 2 | local orders: [bt1x2l0:FILLED, bt1x3l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > order invisible for 150 s after a lost ack: no replacement, no fake flows, booked once it appears
+[evidence] 2a delayed visibility | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > empty, then partial, then duplicated trade lists across a restart: every fill booked once, never a deposit or withdrawal
+[evidence] 2b after empty trade list | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 0 of 3 | local orders: [bt1x2l0:RECONCILING] | {"status":"WAITING"}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > empty, then partial, then duplicated trade lists across a restart: every fill booked once, never a deposit or withdrawal
+[evidence] 2b after restart + full list with duplicates | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 3 of 3 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 2. lost acknowledgement and incomplete fills > acknowledged order whose fills arrive twice (response + repeated trade list) is booked once
+[evidence] 2c duplicate delivery | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 2 of 2 | local orders: [bt1x2l0:FILLED]
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > worker stopped right before dispatching a rebalance (USDT → BTC); Pause confirmed from another process; released worker sends nothing
+[evidence] 3 race (rebalance (USDT → BTC)) | sent to exchange: 0 | executed: 0 | BTC share: 0.0 % | recorded flows: [100 USDT] | booked fills: 0 of 0 | local orders: [bt1x2l0:NOT_SENT] | {"returned":["NOT_SENT"]}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > worker stopped right before dispatching a conversion (USDC → BTC); Pause confirmed from another process; released worker sends nothing
+[evidence] 3 race (conversion (USDC → BTC)) | sent to exchange: 0 | executed: 0 | BTC share: 0.0 % | recorded flows: [30 USDC] | booked fills: 0 of 0 | local orders: [bt1x2l0:NOT_SENT] | {"returned":["NOT_SENT"]}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > Pause while an earlier order awaits confirmation: it is still reconciled; nothing new is sent until Resume
+[evidence] 3c paused with an order awaiting confirmation | sent to exchange: 1 | executed: 1 | BTC share: 26.5 % | recorded flows: [100 USDT, 50 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED] | {"status":"PAUSED"}
+
+stdout | test/live-exec.test.ts > live execution regressions (disposable DB + simulator) > 3. Pause and dispatch > Pause issued while an order is in flight returns only after that send; nothing is sent after Pause succeeds
+[evidence] 3d pause during in-flight send | sent to exchange: 1 | executed: 1 | BTC share: 39.8 % | recorded flows: [100 USDT] | booked fills: 1 of 1 | local orders: [bt1x2l0:FILLED] | {"orderSentMsBeforePauseReturned":16}
+
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  12:56:10
+   Duration  6.01s (tests 97%, transform 2%, import 1%)
+

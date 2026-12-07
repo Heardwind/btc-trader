@@ -7,7 +7,9 @@ import { parseSymbol, SymbolRules } from './filters';
 import { Holding, Leg, Plan, planAllocation, priceUsdt, Ticker } from './live-planner';
 
 /**
- * Autonomous execution for ONE live account controlled by ONE strategy (docs/LIVE.md). Each cycle:
+ * Autonomous execution for ONE live account controlled by ONE strategy (docs/LIVE.md). Cycles of one account are
+ * serialized across processes by a Postgres advisory lock held for the whole cycle; a second worker gets BUSY.
+ * Each cycle:
  *   1. reconcile every order whose outcome is not final with Binance (query by clientOrderId, then myTrades);
  *      while any outcome is unknown, nothing else happens: no flow detection, no new order;
  *   2. read balances; any change our own fills do not explain is an external cash flow (deposit / withdrawal),
@@ -15,7 +17,10 @@ import { Holding, Leg, Plan, planAllocation, priceUsdt, Ticker } from './live-pl
  *   3. compute the strategy's standing target from the latest completed daily close (the current valid target —
  *      missed closes are recorded, stale trades are never replayed);
  *   4. plan conversions + rebalance against the live exchange filters and risk limits;
- *   5. for each leg: persist the intent, mark SUBMITTING, send with a unique clientOrderId, record the result.
+ *   5. for each leg: persist the intent; then, holding a share lock on the account row (so Pause/Disable cannot commit
+ *      while a request is in flight) and only if the account may still trade, mark SUBMITTING durably, send with a
+ *      unique clientOrderId, and record the result. An order is final locally only when its booked trades add up to
+ *      Binance's executed quantity (otherwise RECONCILING).
  */
 
 export interface LiveLimits {
@@ -55,8 +60,13 @@ export interface CycleResult {
 }
 
 const FINAL = ['FILLED', 'CANCELED', 'EXPIRED', 'EXPIRED_IN_MATCH', 'REJECTED', 'NOT_ACCEPTED', 'NOT_SENT'];
-const OPEN = ['INTENT', 'SUBMITTING', 'NEW', 'PARTIALLY_FILLED', 'UNKNOWN'];
+const OPEN = ['INTENT', 'SUBMITTING', 'NEW', 'PARTIALLY_FILLED', 'UNKNOWN', 'RECONCILING'];
 const QTY_EPS = 1e-9;
+/** pg_advisory_lock(LOCK_NS, accountId): one cycle per live account at a time, across all processes. */
+const LOCK_NS = 0x4c495645; // 'LIVE'
+/** An order id unknown to Binance is declared never accepted only after this long AND this many lookups. */
+const UNKNOWN_GRACE_MS = 10 * 60_000;
+const MIN_NOT_FOUND_LOOKUPS = 3;
 
 export class LiveEngine {
   readonly now: () => number;
@@ -101,7 +111,30 @@ export class LiveEngine {
 
   // ------------------------------------------------------------------------------------------ cycle
 
+  /** One cycle, or BUSY if another worker (in any process) is running one for this account. */
   async cycle(trigger: string): Promise<CycleResult> {
+    const lock = await this.pool.connect();
+    let held = false;
+    let broken = false;
+    // A dropped connection while checked out must not crash the process; the lock is then gone, and the dispatch
+    // gate (which runs on this connection) refuses to send.
+    const onError = (e: Error) => {
+      broken = true;
+      this.log(`[live ${this.accountId}] cycle-lock connection lost: ${e.message}`);
+    };
+    lock.on('error', onError);
+    try {
+      held = (await lock.query(`SELECT pg_try_advisory_lock($1, $2) AS ok`, [LOCK_NS, this.accountId])).rows[0].ok;
+      if (!held) return { cycleId: 0, status: 'BUSY', waitingFor: 'another worker is running a cycle for this account', plan: null, target: null, orders: [], flows: [], notes: [] };
+      return await this.runCycle(trigger, lock);
+    } finally {
+      if (held) await lock.query(`SELECT pg_advisory_unlock($1, $2)`, [LOCK_NS, this.accountId]).catch(() => (broken = true));
+      lock.removeListener('error', onError);
+      lock.release(broken || undefined);
+    }
+  }
+
+  private async runCycle(trigger: string, lock: PoolClient): Promise<CycleResult> {
     const a = await this.account();
     const notes: string[] = [];
     const now = this.now();
@@ -186,12 +219,19 @@ export class LiveEngine {
 
     // 5. Execute.
     let allDone = true;
+    let notSent: string | null = null;
     for (const [k, leg] of plan.legs.entries()) {
-      const o = await this.placeOrder(a, cycleId, k, leg, tickers, rules);
+      const o = await this.placeOrder(a, cycleId, k, leg, lock);
       res.orders.push(o);
-      if (o.status === 'UNKNOWN') {
+      if (o.status === 'NOT_SENT') {
         allDone = false;
-        notes.push(`order ${o.clientOrderId} outcome unknown; remaining legs deferred`);
+        notSent = o.reason ?? 'not dispatched';
+        notes.push(`order ${o.clientOrderId} not dispatched: ${notSent}; remaining legs deferred`);
+        break;
+      }
+      if (o.status === 'UNKNOWN' || o.status === 'RECONCILING') {
+        allDone = false;
+        notes.push(`order ${o.clientOrderId} ${o.status === 'UNKNOWN' ? 'outcome unknown' : 'executed, trades not all listed yet'}; remaining legs deferred`);
         break;
       }
       if (leg.purpose === 'rebalance' && o.status !== 'FILLED') allDone = false; // partial / expired / rejected: finish next cycle
@@ -203,8 +243,9 @@ export class LiveEngine {
         [a.id, new Date(dc), !done],
       );
     }
+    if (notSent) return finish(/paused/.test(notSent) ? 'PAUSED' : 'BLOCKED', `${notSent} — order(s) planned, not sent`);
     const legsWithConversions = plan.legs.some((l) => l.purpose === 'conversion');
-    const unknown = res.orders.find((o) => o.status === 'UNKNOWN');
+    const unknown = res.orders.find((o) => o.status === 'UNKNOWN' || o.status === 'RECONCILING');
     const waiting = unknown
       ? `Binance to confirm the outcome of ${unknown.clientOrderId} (no response; it may or may not have been accepted)`
       : res.orders.length
@@ -310,25 +351,29 @@ export class LiveEngine {
         continue;
       }
       if (st) {
-        await this.applyOrderState(a, o.id, st, null);
-        notes.push(`reconciled ${o.client_order_id}: Binance status ${st.status}, executed ${st.executedQty}`);
-        if (!FINAL.includes(st.status)) still.push(o.client_order_id);
+        const local = await this.applyOrderState(a, o.id, st, null);
+        notes.push(`reconciled ${o.client_order_id}: Binance status ${st.status}, executed ${st.executedQty}${local === 'RECONCILING' ? ' (trades not all listed yet; waiting)' : ''}`);
+        if (!FINAL.includes(local)) still.push(o.client_order_id);
         continue;
       }
+      const lookups = Number(o.not_found_count ?? 0) + 1;
+      await this.pool.query(`UPDATE live_orders SET not_found_count=$2, updated_at=now() WHERE id=$1`, [o.id, lookups]);
       const age = this.now() - new Date(o.submitted_at).getTime();
-      if (age > window) {
-        // Binance rejects a request whose timestamp is older than recvWindow before it reaches the matching engine,
-        // so an id unknown to Binance after recvWindow + 60 s was never accepted.
-        await this.pool.query(`UPDATE live_orders SET status='NOT_ACCEPTED', resolved_at=now(), updated_at=now(), last_error=$2 WHERE id=$1`, [o.id, `Binance has no order ${o.client_order_id} ${Math.round(age / 1000)} s after submission (recvWindow ${this.opts.recvWindowMs ?? 5000} ms): never accepted`]);
+      if (o.exchange_order_id === null && age > Math.max(window, UNKNOWN_GRACE_MS) && lookups >= MIN_NOT_FOUND_LOOKUPS) {
+        // Binance rejects a request older than recvWindow before the matching engine; an id it still does not know
+        // after a long grace period and repeated lookups was never accepted. A lookup can lag acceptance, so one miss
+        // (or a short wait) is never enough, and an order Binance has shown us once is never written off.
+        await this.pool.query(`UPDATE live_orders SET status='NOT_ACCEPTED', resolved_at=now(), updated_at=now(), last_error=$2 WHERE id=$1`, [o.id, `Binance has no order ${o.client_order_id} ${Math.round(age / 1000)} s after submission (${lookups} lookups, recvWindow ${this.opts.recvWindowMs ?? 5000} ms): never accepted`]);
         notes.push(`order ${o.client_order_id} confirmed never accepted`);
       } else {
         still.push(o.client_order_id);
+        notes.push(`order ${o.client_order_id} not visible on Binance yet (lookup ${lookups}, ${Math.round(age / 1000)} s after submission)`);
       }
     }
     return still;
   }
 
-  private async placeOrder(a: LiveAccountRow, cycleId: number, k: number, leg: Leg, tickers: Map<string, Ticker>, rules: Map<string, SymbolRules>) {
+  private async placeOrder(a: LiveAccountRow, cycleId: number, k: number, leg: Leg, lock: PoolClient): Promise<{ clientOrderId: string; status: string; executedQty: number; reason?: string }> {
     const cid = `bt${a.id}x${cycleId}l${k}`; // unique, never reused (Binance: ^[.A-Z:/a-z0-9_-]{1,36}$)
     const ins = await this.pool.query(
       `INSERT INTO live_orders (account_id, cycle_id, client_order_id, purpose, symbol, side, type, time_in_force, price, quantity, status, reason)
@@ -336,13 +381,39 @@ export class LiveEngine {
       [a.id, cycleId, cid, leg.purpose, leg.symbol, leg.side, leg.price, leg.quantity, leg.why],
     );
     const id = Number(ins.rows[0].id);
-    await this.pool.query(`UPDATE live_orders SET status='SUBMITTING', submitted_at=$2, updated_at=now() WHERE id=$1`, [id, new Date(this.now())]);
     await this.opts.hooks?.beforeDispatch?.(cid, leg);
+    // Dispatch gate, on the session that holds the cycle lock (if that session is gone, nothing is sent): a share lock
+    // on the account row makes Pause / Disable wait until this request has returned, and the state is re-read under
+    // that lock, so once Pause has committed no order can be dispatched.
+    let blocked: string | null = null;
+    let st: OrderState | null = null;
+    let failure: unknown = null;
+    await lock.query('BEGIN');
     try {
-      const st = await this.ex.newOrder({ symbol: leg.symbol, side: leg.side, type: 'LIMIT', timeInForce: 'IOC', quantity: leg.quantity, price: leg.price, newClientOrderId: cid });
-      await this.applyOrderState(a, id, st, st.fills ?? null);
-      this.log(`[${a.name}] ${leg.side} ${leg.quantity} ${leg.symbol} @ ≤${leg.price}: ${st.status}, executed ${st.executedQty}`);
-      return { clientOrderId: cid, status: st.status === 'EXPIRED' && st.executedQty > 0 ? 'PARTIALLY_FILLED_EXPIRED' : st.status, executedQty: st.executedQty };
+      const cur: LiveAccountRow = (await lock.query(`SELECT * FROM live_accounts WHERE id=$1 FOR SHARE`, [a.id])).rows[0];
+      blocked = this.canSendOrders(cur);
+      if (!blocked) {
+        // Durable before the request leaves: after a crash this row is SUBMITTING and is reconciled, never resent.
+        await this.pool.query(`UPDATE live_orders SET status='SUBMITTING', submitted_at=$2, updated_at=now() WHERE id=$1`, [id, new Date(this.now())]);
+        try {
+          st = await this.ex.newOrder({ symbol: leg.symbol, side: leg.side, type: 'LIMIT', timeInForce: 'IOC', quantity: leg.quantity, price: leg.price, newClientOrderId: cid });
+        } catch (e) {
+          failure = e;
+        }
+      }
+    } finally {
+      await lock.query('COMMIT');
+    }
+    if (blocked) {
+      await this.pool.query(`UPDATE live_orders SET status='NOT_SENT', resolved_at=now(), updated_at=now(), last_error=$2 WHERE id=$1`, [id, `not dispatched: ${blocked}`]);
+      return { clientOrderId: cid, status: 'NOT_SENT', executedQty: 0, reason: blocked };
+    }
+    try {
+      if (failure) throw failure;
+      const local = await this.applyOrderState(a, id, st!, st!.fills ?? null);
+      this.log(`[${a.name}] ${leg.side} ${leg.quantity} ${leg.symbol} @ ≤${leg.price}: ${st!.status}, executed ${st!.executedQty}`);
+      const status = local === 'RECONCILING' ? 'RECONCILING' : st!.status === 'EXPIRED' && st!.executedQty > 0 ? 'PARTIALLY_FILLED_EXPIRED' : st!.status;
+      return { clientOrderId: cid, status, executedQty: st!.executedQty };
     } catch (e) {
       if (e instanceof ExchangeRejected) {
         await this.pool.query(`UPDATE live_orders SET status='REJECTED', last_error=$2, resolved_at=now(), updated_at=now() WHERE id=$1`, [id, e.message]);
@@ -356,15 +427,20 @@ export class LiveEngine {
     }
   }
 
-  /** Update an order from Binance's view; on a final status record every trade (deduplicated by trade id). */
-  private async applyOrderState(a: LiveAccountRow, orderRowId: number, st: OrderState, responseFills: OrderState['fills'] | null) {
+  /**
+   * Update an order from Binance's view and book its trades (deduplicated by trade id; the order response and the
+   * trade list are merged). Returns the LOCAL status: Binance's status once the booked trades add up to the executed
+   * quantity, otherwise RECONCILING (kept open: the cycle waits, detects no cash flow and sends nothing).
+   */
+  private async applyOrderState(a: LiveAccountRow, orderRowId: number, st: OrderState, responseFills: OrderState['fills'] | null): Promise<string> {
     const final = FINAL.includes(st.status);
     let trades: Trade[] = [];
     if (final && st.executedQty > 0) {
-      trades = await this.ex.myTrades(st.symbol, st.orderId).catch(() => []);
-      if (!trades.length && responseFills) {
-        trades = responseFills.map((f) => ({ symbol: st.symbol, id: f.tradeId, orderId: st.orderId, price: f.price, qty: f.qty, quoteQty: f.price * f.qty, commission: f.commission, commissionAsset: f.commissionAsset, time: st.time ?? this.now(), isBuyer: st.side === 'BUY' }));
-      }
+      const fromResponse: Trade[] = (responseFills ?? []).map((f) => ({ symbol: st.symbol, id: f.tradeId, orderId: st.orderId, price: f.price, qty: f.qty, quoteQty: f.price * f.qty, commission: f.commission, commissionAsset: f.commissionAsset, time: st.time ?? this.now(), isBuyer: st.side === 'BUY' }));
+      const listed = (await this.ex.myTrades(st.symbol, st.orderId).catch(() => [] as Trade[])).filter((t) => t.orderId === st.orderId);
+      const byId = new Map<number, Trade>();
+      for (const t of [...fromResponse, ...listed]) byId.set(t.id, t);
+      trades = [...byId.values()];
     }
     const rules = (await this.ex.exchangeInfo([st.symbol])).map(parseSymbol)[0];
     // USDT value of the fee asset (USDT, the pair's quote such as USDC, BTC, or BNB): mid of <asset>USDT now.
@@ -374,12 +450,19 @@ export class LiveEngine {
       const books = await this.ex.bookTickers(feeAssets.map((x) => `${x}USDT`)).catch(() => []);
       for (const b of books) feePx.set(b.symbol.replace(/USDT$/, ''), (b.bid + b.ask) / 2);
     }
-    await this.tx(async (c) => {
-      await c.query(
-        `UPDATE live_orders SET status=$2, exchange_order_id=$3, executed_qty=$4, cumm_quote_qty=$5, updated_at=now(), resolved_at=CASE WHEN $6 THEN now() ELSE resolved_at END WHERE id=$1`,
-        [orderRowId, st.status, st.orderId, st.executedQty, st.cummulativeQuoteQty, final],
-      );
+    return this.tx(async (c) => {
       for (const t of trades) await this.recordTrade(c, a, orderRowId, st.side, t, rules, feePx);
+      const booked = Number((await c.query(`SELECT COALESCE(sum(qty),0) q FROM live_fills WHERE order_id=$1`, [orderRowId])).rows[0].q);
+      const complete = Math.abs(booked - st.executedQty) <= QTY_EPS * Math.max(1, st.executedQty);
+      const local = final && !complete ? 'RECONCILING' : st.status;
+      const resolved = final && complete;
+      await c.query(
+        `UPDATE live_orders SET status=$2, exchange_status=$7, exchange_order_id=$3, executed_qty=$4, cumm_quote_qty=$5, not_found_count=0, updated_at=now(),
+                resolved_at=CASE WHEN $6 THEN now() ELSE resolved_at END, last_error=COALESCE($8, last_error) WHERE id=$1`,
+        [orderRowId, local, st.orderId, st.executedQty, st.cummulativeQuoteQty, resolved, st.status,
+          local === 'RECONCILING' ? `Binance: ${st.status}, executed ${st.executedQty}; ${booked} booked from the trade list so far` : null],
+      );
+      return local;
     });
   }
 

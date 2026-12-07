@@ -25,11 +25,17 @@ live account is your decision, not a research recommendation.
 
 ## 2. What it does every cycle (60 s)
 
+0. **One worker per account.** A cycle holds a Postgres advisory lock for its account. A second worker, in this or any
+   other process, gets `BUSY` and does nothing. The lock disappears with its session, so a crashed worker never
+   blocks the account.
 1. **Reconcile first.** Every order that is not final in Postgres is queried on Binance by its client id.
    - An `INTENT` row that was never sent becomes `NOT_SENT`.
-   - An order Binance does not know after recvWindow + 60 s is proven never accepted (`NOT_ACCEPTED`). Binance rejects
-     any request older than recvWindow, so it cannot appear later.
-   - While any order's outcome is unknown, the cycle stops (`WAITING`) and **sends nothing**. Client ids are never reused.
+   - An order is final locally only when its booked trades add up to Binance's executed quantity. Trades come from
+     the order response and the trade list, merged and deduplicated by trade id. Until then it is `RECONCILING`.
+   - An order Binance does not show is declared never accepted (`NOT_ACCEPTED`) only after **10 minutes and 3
+     lookups**, and never if Binance has shown it once. A lookup can lag acceptance.
+   - While any order is unknown or `RECONCILING`, the cycle stops (`WAITING`): it detects no deposits and **sends
+     nothing**. Client ids are never reused.
 2. **Read the account**: balances, commission rates and `canTrade`.
 3. **Detect deposits.** Any balance change not explained by this bot's own recorded fills is an external flow
    (deposit or withdrawal). It is stored once in `live_cash_flows` with its USDT value and the equity just before it.
@@ -37,7 +43,12 @@ live account is your decision, not a research recommendation.
 4. **Target.** The latest closed 00:00 UTC daily close gives the target. If cycles were missed, a "missed interval" note
    records how many daily closes were skipped, and the bot acts on the **current** valid target only. It never replays
    old signals at stale prices.
-5. **Plan and send.** LIMIT IOC orders at the best bid/ask ± `maxSlippageBps`, sized by LOT_SIZE, NOTIONAL and
+5. **Plan and send.** Every order, conversions included, goes through one dispatch gate.
+   - The gate share-locks the account row and re-reads its state; only then does it mark the order `SUBMITTING` and
+     send it.
+   - Pause and Disable must update that row, so they wait for an in-flight request. Once Pause returns, nothing more
+     is sent until Resume.
+   - Orders are LIMIT IOC at the best bid/ask ± `maxSlippageBps`, sized by LOT_SIZE, NOTIONAL and
    PERCENT_PRICE_BY_SIDE, with fees taken into account. Each order is written to Postgres as `INTENT` before it is
    sent. Anything too small is skipped, and the reason is stored and shown.
 
@@ -138,3 +149,18 @@ Run the scenario:
 docker compose exec db psql -U trader -c "CREATE DATABASE trader_verify_live"
 cd server && DATABASE_URL=postgres://trader:trader@localhost:5434/trader_verify_live node dist/verify/live-scenario.js
 ```
+
+## 7. Execution-safety fixes (branch `fix/live-exec-high-severity`)
+
+These are the three high-severity audit findings. Each has a test in `server/test/live-exec.test.ts` that fails on the
+audited code (`docs/live-fixes/regression-before-fix.txt`) and passes after the fix
+(`docs/live-fixes/regression-after-fix.txt`).
+
+| # | Defect | Fix |
+|---|---|---|
+| 1 | Two workers recorded the same deposit and both bought (79.5 % BTC under a 40 % cap) | per-account advisory lock for the whole cycle; the dispatch gate runs on the lock's own session |
+| 2 | Lost ack plus an empty trade list: the order was marked FILLED with no fills, and the trade showed up as a BTC deposit and a USDT withdrawal. After recvWindow + 60 s an invisible order was written off and replaced | `RECONCILING` until booked trades equal the executed quantity; response and trade list merged and deduplicated; write-off needs 10 min, 3 lookups and an order never seen |
+| 3 | A worker that read "active" sent an order after Pause committed | dispatch gate: share lock on the account row, state re-read, `SUBMITTING` committed, then send. Pause waits for in-flight requests |
+
+Schema: `009_live_exec_safety.sql` adds `live_orders.exchange_status`, `not_found_count` and `RECONCILING` to the
+open-order index. It is additive only.

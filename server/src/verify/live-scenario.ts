@@ -12,7 +12,7 @@
  *   6. USDC deposit                            → USDC → BTC directly (BTCUSDC), rest USDC → USDT
  *   7. partial fill                            → remainder re-planned and completed next cycle
  *   8. accepted-but-unacknowledged order + restart → reconciled from Binance, no duplicate order
- *   9. request lost before acceptance          → no new order until recvWindow proves it was never accepted
+ *   9. request lost before acceptance          → no new order until 10 min and 3 lookups prove it was never accepted
  *  10. pause / resume                          → paused cycle sends nothing
  *  H2 account: target cash → a USDT top-up stays USDT; a BTC deposit is sold to USDT.
  *  Invariants after every cycle: ledger == exchange balances; every deposit counted once; one order per clientOrderId.
@@ -175,8 +175,12 @@ async function main() {
   r = await step('9b 20 s later: still unknown → no new order', eng, ex, h3);
   assert.equal(r.status, 'WAITING');
   assert.equal(r.orders.length, 0);
-  clock += 70_000;
-  r = await step('9c after recvWindow + 60 s: proven never accepted → re-plan', eng, ex, h3);
+  clock += 5 * 60_000;
+  r = await step('9c 5 min later: still not visible → still no new order (a lookup can lag acceptance)', eng, ex, h3);
+  assert.equal(r.status, 'WAITING');
+  assert.equal(r.orders.length, 0);
+  clock += 6 * 60_000;
+  r = await step('9d > 10 min and 3 lookups: proven never accepted → re-plan', eng, ex, h3);
   assert(r.notes.some((n) => /never accepted/.test(n)));
   assert.equal(r.orders.length, 1);
 

@@ -120,7 +120,8 @@ describe.skipIf(!DB_URL)('live execution regressions (disposable DB + simulator)
     await migrate(admin);
   });
   afterAll(async () => {
-    for (const p of pools) await p.end().catch(() => undefined);
+    // A "crashed" worker's pool still has a checked-out client (its request never returned): do not wait for it.
+    for (const p of pools) await Promise.race([p.end().catch(() => undefined), new Promise((r) => setTimeout(r, 1000))]);
   });
   beforeEach(async () => {
     clock = T0 + NDAYS * DAY + 10 * 60_000; // 00:10 UTC, right after the last daily close in BARS
