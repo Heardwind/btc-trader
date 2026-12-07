@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import { LIVE_STRATEGIES } from './allocation';
 import { LiveLimits } from './live-engine';
-import { dispatchPending, LIVE_LOCK_NS, liveTransaction } from './order-safety';
+import { dispatchPending, LIVE_LOCK_NS, liveTransaction, OPEN_LIVE_ORDER } from './order-safety';
 
 /** Live account administration shared by the CLI, the API and the tests. */
 
@@ -101,4 +101,38 @@ export async function explainLiveOrder(pool: Pool, name: string, cid: string): P
 export async function resolveLiveNoOrder(pool: Pool, name: string, cid: string, _confirm?: string, _evidence?: string): Promise<never> {
   const { text } = await explainLiveOrder(pool, name, cid);
   throw new Error(text);
+}
+
+/**
+ * Selects another registered Spot strategy for an account. Leaves (or puts) the account PAUSED: trading under the new
+ * strategy starts only with an explicit Start/Resume. Refused while an order of the account is unresolved or watched.
+ * Open H4 lots of a previous ladder are RELEASED: their BTC stays in the account and the new strategy manages it.
+ */
+export async function changeLiveStrategy(pool: Pool, id: number, strategyId: string) {
+  if (!LIVE_STRATEGIES.includes(strategyId)) throw new Error(`${strategyId} is not a registered Spot strategy (${LIVE_STRATEGIES.join(', ')})`);
+  const client = await pool.connect();
+  try {
+    return await liveTransaction(client, async () => {
+      const a = (await client.query(`SELECT * FROM live_accounts WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+      if (!a) throw new Error('no such live account');
+      if (a.state === 'disabled') throw new Error('account is disabled');
+      const open = (await client.query(`SELECT client_order_id FROM live_orders WHERE account_id=$1 AND (${OPEN_LIVE_ORDER} OR watch) LIMIT 3`, [id])).rows;
+      if (open.length) throw new Error(`strategy not changed: order(s) ${open.map((o) => o.client_order_id).join(', ')} still need reconciliation`);
+      if (a.strategy_id === strategyId && a.state === 'paused') return { changed: false, releasedLots: 0, state: a.state };
+      const released = await client.query(
+        `UPDATE live_ladder_lots SET status='RELEASED', note=$2, updated_at=now() WHERE account_id=$1 AND status='OPEN'`,
+        [id, `strategy changed from ${a.strategy_id} to ${strategyId}: the lot's BTC stays in the account under the new strategy`],
+      );
+      await client.query(`DELETE FROM live_ladder_state WHERE account_id=$1`, [id]);
+      await client.query(
+        `UPDATE live_accounts SET strategy_id=$2, state='paused', paused_at=CASE WHEN state='paused' THEN paused_at ELSE now() END,
+                pause_reason=$3, last_daily_close_done=NULL, rebalance_pending=false, updated_at=now() WHERE id=$1`,
+        [id, strategyId, `strategy set to ${strategyId}; trading not started`],
+      );
+      await client.query(`INSERT INTO system_events (level, kind, message) VALUES ('info','live_strategy',$1)`, [`live account ${a.name}: strategy ${a.strategy_id} -> ${strategyId} (paused; ${released.rowCount} open lot(s) released)`]);
+      return { changed: true, releasedLots: released.rowCount ?? 0, state: 'paused' };
+    });
+  } finally {
+    client.release();
+  }
 }

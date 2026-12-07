@@ -1,0 +1,8 @@
+ Test Files  13 passed (13)
+      Tests  107 passed (107)
+blocker regressions: 0 failed check(s)
+recovery fixture: 1 x 'all independent assertions passed'
+upgrade fixture: exit 0
+review/upgrade.cjs: exit 0
+live-scenario: LIVE SCENARIO OK
+daily-catchup: DAILY CATCH-UP SCENARIO OK

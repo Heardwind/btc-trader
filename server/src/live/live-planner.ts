@@ -41,7 +41,7 @@ export interface AssetView {
 }
 
 export interface Leg {
-  purpose: 'conversion' | 'rebalance';
+  purpose: 'conversion' | 'rebalance' | 'ladder_buy' | 'ladder_sell';
   symbol: string;
   side: 'BUY' | 'SELL';
   quantity: string;
@@ -52,6 +52,8 @@ export interface Leg {
   estFeeUsdt: number;
   maxSlippageUsdt: number;
   why: string;
+  /** H4 ladder orders: the level bought, or the lot sold and its target (stored with the order). */
+  ladder?: { level: number; lotId: string | null; targetPct: number | null };
 }
 
 export interface Skip {

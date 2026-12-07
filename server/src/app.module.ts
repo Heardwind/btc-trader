@@ -12,12 +12,13 @@ import { FuturesController, FuturesReportingService } from './futures/futures.co
 import { FuturesEngineService } from './futures/futures-engine.service';
 import { FuturesMarketService } from './futures/futures-market.service';
 import { LiveController, LiveService } from './live/live.controller';
+import { LiveConnectionController } from './live/connection.controller';
 
 const webDist = join(__dirname, '..', '..', 'web', 'dist');
 
 @Module({
   imports: existsSync(webDist) ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ['/api/{*path}'] })] : [],
-  controllers: [ApiController, FuturesController, LiveController],
+  controllers: [ApiController, FuturesController, LiveConnectionController, LiveController],
   providers: [DbService, MarketDataService, EngineService, ReportingService, FuturesMarketService, FuturesEngineService, FuturesReportingService, LiveService],
 })
 export class AppModule implements OnApplicationBootstrap, OnApplicationShutdown {

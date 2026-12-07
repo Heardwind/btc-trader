@@ -10,13 +10,13 @@ const NOT_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOST
  * Binance Spot REST client (docs: github.com/binance/binance-spot-api-docs, rest-api.md, read 2026-12-07).
  * - testnet:    https://testnet.binance.vision   (separate keys from testnet.binance.vision)
  * - production: https://api.binance.com
- * Credentials are read ONLY on the server from a key file outside the repository (see docs/LIVE.md) and are never
- * logged, returned by the API, or included in error messages.
+ * Credentials are read ONLY on the server, from the backend .env (credential-store.ts) or a legacy key file outside the
+ * repository (see docs/LIVE.md), and are never logged, returned by the API, or included in error messages.
  */
 
 export const BASE_URLS = { testnet: 'https://testnet.binance.vision', production: 'https://api.binance.com' } as const;
 
-interface Credentials {
+export interface Credentials {
   apiKey: string;
   signer: (payload: string) => string;
   kind: 'HMAC' | 'Ed25519';
@@ -48,6 +48,35 @@ export function loadCredentials(path: string | undefined): Credentials | null {
     return { apiKey: j.apiKey, kind: 'Ed25519', signer: (p) => encodeURIComponent(ed25519Signature(key, p)) };
   }
   throw new Error(`Key file ${path} needs secretKey (HMAC) or privateKeyFile (Ed25519)`);
+}
+
+/** Binance API keys and HMAC secrets are alphanumeric; anything else is a paste error (and could not be stored safely). */
+const KEY_RE = /^[A-Za-z0-9]{16,256}$/;
+
+/**
+ * Credentials from values entered on the dashboard or read from the backend .env. Ed25519 private keys are PEM (PKCS#8),
+ * as generated for Binance; they are normalised to their canonical PEM. Error messages never contain the values.
+ */
+export function credentialsFromValues(v: { kind: 'HMAC' | 'Ed25519'; apiKey: string; apiSecret?: string; privateKey?: string }): Credentials & { canonical: Record<string, string> } {
+  const apiKey = (v.apiKey ?? '').trim();
+  if (!KEY_RE.test(apiKey)) throw new Error('API key must be 16-256 letters and digits');
+  if (v.kind === 'HMAC') {
+    const secret = (v.apiSecret ?? '').trim();
+    if (!KEY_RE.test(secret)) throw new Error('API secret must be 16-256 letters and digits');
+    return { apiKey, kind: 'HMAC', signer: (p) => hmacSignature(secret, p), canonical: { API_KEY: apiKey, API_SECRET: secret } };
+  }
+  if (v.kind === 'Ed25519') {
+    let key: KeyObject;
+    try {
+      key = createPrivateKey((v.privateKey ?? '').trim());
+    } catch {
+      throw new Error('private key is not a valid PEM private key');
+    }
+    if (key.asymmetricKeyType !== 'ed25519') throw new Error(`private key is ${key.asymmetricKeyType ?? 'not asymmetric'}, not Ed25519`);
+    const pem = String(key.export({ type: 'pkcs8', format: 'pem' }));
+    return { apiKey, kind: 'Ed25519', signer: (p) => encodeURIComponent(ed25519Signature(key, p)), canonical: { API_KEY: apiKey, PRIVATE_KEY: pem } };
+  }
+  throw new Error('credential type must be HMAC or Ed25519');
 }
 
 const num = (x: unknown) => Number(x);

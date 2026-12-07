@@ -1,0 +1,68 @@
+backend #1 up (pid 319600)
+[PASS] empty state shows a visible "Connect Binance" button and says nothing is trading
+screenshot 01-empty-state.png
+[PASS] form defaults to Spot Testnet, labels Production separately, HMAC secret is a password field, secret not prefilled
+[PASS] strategy selector lists exactly the registry (6 Spot strategies) with verdicts
+[PASS] Ed25519 shows API key + a write-only multiline private-key field
+screenshot 02-form-ed25519.png
+[PASS] invalid credentials: "Connection failed", Binance-style -2015 shown
+screenshot 03-invalid-credentials.png
+[PASS] valid credentials: signed read-only check OK, balances shown
+[PASS] test connection persisted nothing (.env unchanged, no account)
+screenshot 04-test-ok.png
+[PASS] double-clicked save created exactly one account, PAUSED, never activated, strategy H3
+[PASS] credentials stored as BINANCE_TESTNET_* values in the backend .env
+[PASS] Production credentials, LIVE_PRODUCTION_ENABLED and every other line untouched
+[PASS] .env mode is 600
+[PASS] form secret fields are gone from the page after saving
+screenshot 05-connected-dashboard.png
+[PASS] dashboard shows environment, connected, strategy, BTC/USDT balances, last sync, trading state
+[PASS] after reload: the saved connection is shown
+backend stopped
+backend #2 up (pid 320336)
+[PASS] after backend restart: credentials loaded from the backend .env, connection and balances shown
+screenshot 06-after-backend-restart.png
+[PASS] no order was submitted to the simulator during setup
+backend stopped
+backend #3 up (pid 320917)
+[PASS] H2 (trend_sma100d@1): selected in the browser, survives reload and restart, scheduler ran it paused
+backend stopped
+backend #4 up (pid 321425)
+[PASS] H3 (voltarget_50@1): selected in the browser, survives reload and restart, scheduler ran it paused
+backend stopped
+backend #5 up (pid 321973)
+[PASS] H5 (donchian_ens25@1): selected in the browser, survives reload and restart, scheduler ran it paused
+backend stopped
+backend #6 up (pid 322503)
+[PASS] H6 (lowclose10_1d@1): selected in the browser, survives reload and restart, scheduler ran it paused
+backend stopped
+backend #7 up (pid 322978)
+[PASS] H4-A (ladder_fixed2@1): selected in the browser, survives reload and restart, scheduler ran it paused
+screenshot 07-h4a-selected-small-balance.png
+[PASS] H4-A on 500 USDT: waiting reason shows the 1,000 USDT lot requirement
+backend stopped
+backend #8 up (pid 323419)
+[PASS] H4-B (ladder_aging@1): selected in the browser, survives reload and restart, scheduler ran it paused
+[PASS] still no order submitted after selecting every strategy (account paused throughout)
+[PASS] Ed25519 credentials pass the signed check (PEM key, base64 signature verified by the simulator)
+[PASS] a zero-balance account passes the check (zero balance is valid)
+[PASS] POST without the CSRF token is refused (403)
+[PASS] cross-origin POST refused (403)
+[PASS] DNS-rebinding Host header refused (403)
+[PASS] no saved secret appears in any API response or backend log
+  refusal: credentials not replaced: spot-testnet order probe-unresolved still needs reconciliation with the current testnet credentials (docs/LIVE.md §7).
+[PASS] credential replacement while an order is unresolved is refused
+backend stopped
+backend #9 up (pid 323881)
+[PASS] process-environment override reported as a conflict (not a silent rotation)
+screenshot 08-process-env-conflict.png
+backend stopped
+backend #10 up (pid 324342)
+[PASS] "Start Testnet trading" activates through the engine; the scheduler sends H3's order to the simulator
+screenshot 09-testnet-trading-started.png
+paused again
+[PASS] production untouched: no production account, LIVE_PRODUCTION_ENABLED=false, production lines identical
+
+simulator stats: {"requests":140,"signed":28,"rejectedAuth":2,"orderSubmissions":1,"byPath":{"GET /api/v3/time":26,"GET /api/v3/account":26,"GET /api/v3/exchangeInfo":10,"GET /api/v3/ticker/bookTicker":20,"GET /api/v3/avgPrice":19,"GET /__sim/stats":37,"POST /api/v3/order":1,"GET /api/v3/myTrades":1}}
+34 checks, 0 failed
+backend stopped

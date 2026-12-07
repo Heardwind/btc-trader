@@ -12,15 +12,18 @@ live account is your decision, not a research recommendation.
 | | Paper | Testnet | Production |
 |---|---|---|---|
 | Where | `engine/` (simulated fills on the live book) | testnet.binance.vision | api.binance.com |
-| Keys | none | `BINANCE_TESTNET_KEY_FILE` | `BINANCE_PRODUCTION_KEY_FILE` |
+| Keys | none | `BINANCE_TESTNET_*` in the backend `.env` (or legacy `BINANCE_TESTNET_KEY_FILE`) | `BINANCE_PRODUCTION_*` (or legacy `BINANCE_PRODUCTION_KEY_FILE`) |
 | Runs when | always | the account is `active` | the account is `active` **and** `LIVE_PRODUCTION_ENABLED=true` |
 | Simulator (`sim`) | only in `src/verify/live-scenario.ts` | | |
 
 - Strategy and execution are separate. `live/allocation.ts` calls the same frozen `evaluate()` used by the backtest
   and paper bot, on closed hourly candles only, and returns a target share. `live/live-planner.ts` turns the target
   plus real balances, exchange filters and fees into orders. `live/live-engine.ts` sends the orders and reconciles them.
-- Each live account runs one strategy (`trend_sma100d@1` = H2, `voltarget_50@1` = H3). Only one non-disabled live
-  account per environment is allowed, so two strategies can never trade the same Binance balance.
+- Each live account runs one strategy, any registered BTC/USDT Spot strategy (`strategy/registry.ts` is the only list:
+  H2 `trend_sma100d@1`, H3 `voltarget_50@1`, H5 `donchian_ens25@1`, H6 `lowclose10_1d@1`, H4-A `ladder_fixed2@1`,
+  H4-B `ladder_aging@1`). The dashboard shows each one's research verdict; a Rejected verdict is information, not a
+  lock. Only one non-disabled live account per environment is allowed, so two strategies can never trade the same
+  Binance balance. Selecting or changing a strategy leaves the account paused.
 - Futures stay research-only. The live layer has no futures, margin, borrowing, withdrawal or transfer code.
 
 ## 2. What it does every cycle (60 s)
@@ -99,17 +102,37 @@ live account is your decision, not a research recommendation.
 
 ## 4. Secrets
 
-- Keys are read only on the server, from a JSON file **outside the repository** whose path is given in `.env`. The
-  file must be `chmod 600`, or the server refuses it.
-  - Ed25519 (recommended): `{"apiKey": "...", "privateKeyFile": "/abs/path/ed25519.pem"}`, with the PEM also chmod 600.
-  - HMAC: `{"apiKey": "...", "secretKey": "..."}`.
+- Credentials live in the **backend `.env`**, the file the server starts with (`--env-file=../.env`, the repository
+  root; `LIVE_ENV_FILE` names another file). One set per environment, stored as values:
+  `BINANCE_TESTNET_API_KEY` + `BINANCE_TESTNET_API_SECRET` (HMAC) or `BINANCE_TESTNET_API_KEY` +
+  `BINANCE_TESTNET_PRIVATE_KEY` (Ed25519, PEM written on one line with `\n` escapes), and the same with
+  `BINANCE_PRODUCTION_`. The dashboard writes them (§5); editing the file by hand works too.
+- Saving rewrites only that environment's lines: other variables, comments and the other environment's keys are kept
+  verbatim. Writes are serialised (in process and with a lock file), verified by re-parsing with Node's own `.env`
+  parser, and atomic (temporary file, mode 600, fsync, rename). `.env` is in `.gitignore`.
+- One credential source: the scheduler, the CLI and every connection check use `live/credential-store.ts`. A variable
+  set in the server's **process environment** with a different value overrides the file (as with `--env-file`). The
+  dashboard reports that as a conflict and refuses to save, because the scheduler would ignore the saved value.
+- Legacy key files (`BINANCE_*_KEY_FILE`, JSON outside the repo, chmod 600) keep working. While one is set, it is
+  used and browser saving for that environment is refused.
 - Key material is never sent to the browser, written to the database or logs, or included in API responses. The
-  dashboard only says "key file loaded (server only)".
-- `.gitignore` excludes `*.pem`, `*.key` and `binance-*.json`. Still keep the files outside the repo.
+  dashboard shows presence, type and source only, and secret fields are never prefilled.
+- Credential management is a loopback-only operator interface. The connection must be to and from 127.0.0.1, not
+  proxied, with a loopback `Host`, a same-origin `Origin` and the per-process CSRF token. Replacing credentials is
+  refused while an order in that environment still needs reconciliation.
 
 ## 5. One-time steps to connect a dedicated Binance account
 
-Testnet first. The steps are identical, with `testnet` in place of `production`.
+**From the dashboard (no files, paths or CLI needed):** open the dashboard on the server as `http://127.0.0.1:3000`,
+go to **Live (Binance Spot) → Connect Binance**, keep **Spot Testnet**, choose HMAC or Ed25519, enter the key, then
+**Test connection** (a signed, read-only account check; nothing is saved, no order is sent). Then choose a label and a
+strategy and click **Save connection (paused)**. The credentials go to the backend `.env`, and the account is created
+**paused**. The card then shows the environment, connection status, strategy, BTC/USDT balances, last sync and trading
+state. **Start Testnet trading** is a separate button (testnet only). It activates the account through the same
+engine. Saving production credentials never enables production trading and never touches `LIVE_PRODUCTION_ENABLED`.
+Production still needs the typed activation and the server switch below.
+
+The CLI path below remains supported. Testnet first. The steps are identical, with `testnet` in place of `production`.
 
 1. **Dedicated account.** Create a Binance sub-account (or use an account holding nothing else) for this bot only. If
    that is impossible, use `--allowlist BTC,USDT,USDC` so other holdings are ignored.
@@ -144,6 +167,20 @@ Testnet first. The steps are identical, with `testnet` in place of `production`.
    From then on it runs autonomously: deposits, conversions and strategy trades need no per-order approval.
 7. **Stop at any time**: `node --env-file=../.env dist/live/cli.js pause --name main --reason "..."` (persistent), or
    remove `LIVE_PRODUCTION_ENABLED`, or `disable`.
+
+## 5b. H4 lot ladders on a live account
+
+H4-A/H4-B decide at every hourly close with the strategy's own `evaluate()`/`settle()` (`live/live-ladder.ts`):
+- lots of `lotUsdt` (1,000 USDT, never scaled to the balance) at −3/−6/−9 % from the 72 h high close;
+- each lot sells on its own when its net target is reached (H4-A 2 %; H4-B 2 %, then 1 % after 24 h, then break-even
+  after 72 h);
+- lots are rebuilt from their orders' booked fills (qty net of a BTC fee, gross USDT cost), so a late fill counts once;
+- the decision state (R, armed levels) settles only after the decision's orders are final;
+- one decision per hourly bar; a missed bar is not replayed.
+
+With less than one lot of free USDT, the account waits and says how much is needed. Ladders trade BTCUSDT only:
+other assets, and BTC that is not part of a lot, are left as they are. Changing away from a ladder releases its open
+lots (status `RELEASED`): their BTC stays and the new strategy manages it.
 
 ## 6. Verification status
 

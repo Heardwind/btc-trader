@@ -1,0 +1,171 @@
+registered Spot strategies (live-selectable): trend_sma100d@1, voltarget_50@1, donchian_ens25@1, lowclose10_1d@1, ladder_fixed2@1, ladder_aging@1
+LIVE_STRATEGIES equals the registry: true
+
+=== H2 trend: buy above the 100-day SMA [trend_sma100d@1, research verdict: rejected]
+  paused cycle: PAUSED — paused: connected from the dashboard; trading not started — 1 order(s) planned, not sent
+    planned: rebalance BUY 0.01883 @ 53034.91
+    sent: []
+    notes: starting balance: 1000 USDT (1000.00 USDT)
+  after restart + start: DONE — 
+    planned: rebalance BUY 0.01883 @ 53034.91
+    sent: [{"side":"BUY","qty":0.01883,"price":53034.91,"status":"FILLED","quote":996.16}]
+  simulator submissions 1; orders ["BUY 0.01883 @ 53034.91 FILLED"]; external flows ["+1000 USDT"]; final {"USDT":3.84319465,"BTC":0.01881117}; ledger {"BTC":0.01881117,"USDT":3.84319465}
+  [PASS] selection stored, account paused
+  [PASS] strategy rule says 100 % BTC (close > SMA100)
+  [PASS] paused: BUY planned, not sent
+  [PASS] one BUY reached the exchange and filled
+  [PASS] BTC share now ~100 % (minus fee/rounding)
+  [PASS] ledger equals simulator balances
+
+=== H2 small balance (3 USDT) [trend_sma100d@1, research verdict: rejected]
+  active cycle: DONE — more USDT: the 3.00 USDT order needed is below the 5 USDT exchange minimum
+    planned: -
+    skipped: rebalance BUY BTCUSDT (raise BTC from 0.0 % to 100.0 %): notional 2.65 USDT below the 5 minimum
+    sent: []
+    notes: starting balance: 3 USDT (3.00 USDT)
+  simulator submissions 0; orders []; external flows ["+3 USDT"]; final {"USDT":3}; ledger {"USDT":3}
+  [PASS] selection stored, account paused
+  [PASS] no order; waits for more USDT with the exchange minimum
+  [PASS] ledger equals simulator balances
+
+=== H3 vol target: partial position [voltarget_50@1, research verdict: passed]
+  paused cycle: PAUSED — paused: strategy set to voltarget_50@1; trading not started — 1 order(s) planned, not sent
+    planned: rebalance BUY 0.01059 @ 50628.79
+    sent: []
+    notes: starting balance: 1000 USDT (1000.00 USDT)
+  after restart + start: DONE — 
+    planned: rebalance BUY 0.01059 @ 50628.79
+    sent: [{"side":"BUY","qty":0.01059,"price":50628.79,"status":"FILLED","quote":534.82}]
+  simulator submissions 1; orders ["BUY 0.01059 @ 50628.79 FILLED"]; external flows ["+1000 USDT"]; final {"USDT":465.17826025,"BTC":0.01057941}; ledger {"BTC":0.01057941,"USDT":465.17826025}
+  [PASS] selection stored, account paused
+  [PASS] strategy rule gives a partial target (0 < share < 1)
+  [PASS] one BUY reached the exchange
+  [PASS] BTC share ≈ target 53.7 %
+  [PASS] ledger equals simulator balances
+
+=== H5 Donchian ensemble: signal-day rebalance [donchian_ens25@1, research verdict: rejected]
+  paused cycle: PAUSED — paused: strategy set to donchian_ens25@1; trading not started — 1 order(s) planned, not sent
+    planned: rebalance BUY 0.00180 @ 31370.63
+    sent: []
+    notes: starting balance: 1000 USDT (1000.00 USDT)
+  after restart + start: DONE — 
+    planned: rebalance BUY 0.00180 @ 31370.63
+    sent: [{"side":"BUY","qty":0.0018,"price":31370.63,"status":"FILLED","quote":56.33}]
+  simulator submissions 1; orders ["BUY 0.0018 @ 31370.63 FILLED"]; external flows ["+1000 USDT"]; final {"USDT":943.6736993,"BTC":0.0017982}; ledger {"BTC":0.0017982,"USDT":943.6736993}
+  [PASS] selection stored, account paused
+  [PASS] strategy rule: a sub-model changes today and the target is > 0
+  [PASS] one BUY reached the exchange
+  [PASS] BTC share ≈ ensemble target 5.7 %
+  [PASS] ledger equals simulator balances
+
+=== H6 10-day low: buy, then sell one day later [lowclose10_1d@1, research verdict: rejected]
+  paused cycle: PAUSED — paused: strategy set to lowclose10_1d@1; trading not started — 1 order(s) planned, not sent
+    planned: rebalance BUY 0.02120 @ 47119.86
+    sent: []
+    notes: starting balance: 1000 USDT (1000.00 USDT)
+  day 1 after restart + start: DONE — 
+    planned: rebalance BUY 0.02120 @ 47119.86
+    sent: [{"side":"BUY","qty":0.0212,"price":47119.86,"status":"FILLED","quote":996.45}]
+  day 2 (no new low), new engine: DONE — 
+    planned: rebalance SELL 0.02117 @ 47378.88
+    sent: [{"side":"SELL","qty":0.02117,"price":47378.88,"status":"FILLED","quote":1005.52}]
+    notes: missed interval: no cycle from 2026-12-01T00:11:00.000Z to 2026-12-02T00:10:00.000Z (1439 min, 1 daily close(s)); acting on the current valid target only
+  simulator submissions 2; orders ["BUY 0.0212 @ 47119.86 FILLED","SELL 0.02117 @ 47378.88 FILLED"]; external flows ["+1000 USDT"]; final {"USDT":1008.06937653,"BTC":0.0000088}; ledger {"BTC":0.0000088,"USDT":1008.06937653}
+  [PASS] selection stored, account paused
+  [PASS] 10-day low close: BUY sent
+  [PASS] next close not a 10-day low: SELL sent (one-day hold over)
+  [PASS] back to ~0 % BTC
+  [PASS] ledger equals simulator balances
+
+=== H4-A: lot buy at L1, exit at the fixed 2 % target [ladder_fixed2@1, research verdict: rejected]
+  paused cycle (bar 05:00): PAUSED — paused: strategy set to ladder_fixed2@1; trading not started — 1 ladder order(s) planned, not sent
+    planned: ladder_buy BUY 0.02060 @ 48523.43
+    sent: []
+    notes: starting balance: 1500 USDT (1500.00 USDT) · H4-A decision at the 2026-12-01T06:00 UTC close: Ladder: buy L1 (close 48,400 ≤ 48,500 = R 50,000 −3%).
+  bar 06:00 after restart + start: DONE — the next hourly close; 1 open lot(s)
+    planned: ladder_buy BUY 0.02060 @ 48523.43
+    sent: [{"side":"BUY","qty":0.0206,"price":48523.43,"status":"FILLED","quote":997.09}]
+    notes: missed interval: no cycle from 2026-12-01T06:05:00.000Z to 2026-12-01T07:05:00.000Z (60 min, 0 daily close(s)); acting on the current valid target only · H4-A decision at the 2026-12-01T07:00 UTC close: Ladder: buy L1 (close 48,400 ≤ 48,500 = R 50,000 −3%).
+  bar 07:00, new engine: DONE — the next hourly close; 0 open lot(s)
+    planned: ladder_sell SELL 0.02057 @ 49872.50
+    sent: [{"side":"SELL","qty":0.02057,"price":49872.5,"status":"FILLED","quote":1028.45}]
+    notes: missed interval: no cycle from 2026-12-01T07:05:00.000Z to 2026-12-01T08:05:00.000Z (60 min, 0 daily close(s)); acting on the current valid target only · H4-A decision at the 2026-12-01T08:00 UTC close: Ladder: sell L1 (age 1h, target 2% net reached: close 50,000 ≥ 49,477, expected 3.08%).
+  simulator submissions 2; orders ["BUY 0.0206 @ 48523.43 FILLED","SELL 0.02057 @ 49872.5 FILLED"]; external flows ["+1500 USDT"]; final {"USDT":1530.33027442,"BTC":0.0000094}; ledger {"BTC":0.0000094,"USDT":1530.33027442}
+  lots [{"level":1,"status":"CLOSED","qty_net":0.0205794,"cost_usdt":997.0898520000002,"sold_qty":0.02057,"proceeds_usdt":1027.420126425,"realized_pnl":30.330274424999857,"exit_target_pct":0.02}]
+  [PASS] selection stored, account paused
+  [PASS] paused: L1 lot buy planned, not sent
+  [PASS] L1 BUY of ≤ 1,000 USDT sent and a lot recorded from its fills
+  [PASS] state settled: R frozen at 50,000, L1 disarmed
+  [PASS] lot reached its 2 % target (expected net 3.08 %): SELL of the lot's quantity sent
+  [PASS] lot CLOSED with positive realized P&L and target 2 %
+  [PASS] flat again: R trails (72 h high), all levels armed
+  [PASS] ledger equals simulator balances
+
+=== H4-B: lot buy, hold at +1.2 %, exit after 24 h at the aged 1 % target [ladder_aging@1, research verdict: rejected]
+  bar 05:00 (active): DONE — the next hourly close; 1 open lot(s)
+    planned: ladder_buy BUY 0.02060 @ 48523.43
+    sent: [{"side":"BUY","qty":0.0206,"price":48523.43,"status":"FILLED","quote":997.09}]
+    notes: starting balance: 1500 USDT (1500.00 USDT) · H4-B decision at the 2026-12-01T06:00 UTC close: Ladder: buy L1 (close 48,400 ≤ 48,500 = R 50,000 −3%).
+  bar 10:00 (lot age ~5 h), new engine: DONE — the next hourly close; Holding 1 lot(s); no lot at its target (close 49,100); next buy L2 at 47,000.
+    planned: -
+    sent: []
+    notes: missed interval: no cycle from 2026-12-01T06:05:00.000Z to 2026-12-01T11:05:00.000Z (300 min, 0 daily close(s)); acting on the current valid target only · H4-B decision at the 2026-12-01T11:00 UTC close: Holding 1 lot(s); no lot at its target (close 49,100); next buy L2 at 47,000.
+  bar +25 h (lot age ~25 h), new engine: DONE — the next hourly close; 0 open lot(s)
+    planned: ladder_sell SELL 0.02057 @ 48974.80
+    sent: [{"side":"SELL","qty":0.02057,"price":48974.8,"status":"FILLED","quote":1009.94}]
+    notes: missed interval: no cycle from 2026-12-01T11:05:00.000Z to 2026-12-02T07:05:00.000Z (1200 min, 1 daily close(s)); acting on the current valid target only · H4-B decision at the 2026-12-02T07:00 UTC close: Ladder: sell L1 (age 25h, target 1% net reached: close 49,100 ≥ 48,992, expected 1.22%).
+  simulator submissions 2; orders ["BUY 0.0206 @ 48523.43 FILLED","SELL 0.02057 @ 48974.8 FILLED"]; external flows ["+1500 USDT"]; final {"USDT":1511.83671215,"BTC":0.0000094}; ledger {"BTC":0.0000094,"USDT":1511.83671215}
+  lots [{"level":1,"status":"CLOSED","qty_net":0.0205794,"cost_usdt":997.0898520000002,"sold_qty":0.02057,"proceeds_usdt":1008.92656414935,"realized_pnl":11.836712149349864,"exit_target_pct":0.01}]
+  [PASS] selection stored, account paused
+  [PASS] L1 BUY sent
+  [PASS] age 5 h: target 2 %, expected net 1.22 %: hold, nothing sent
+  [PASS] age ≥ 24 h: aged 1 % target reached: SELL of the lot sent, lot CLOSED at target 1 %
+  [PASS] ledger equals simulator balances
+
+=== H4-A on the H4-B path: no aging, holds at +1.2 % after 25 h [ladder_fixed2@1, research verdict: rejected]
+  bar 05:00 (active): DONE — the next hourly close; 1 open lot(s)
+    planned: ladder_buy BUY 0.02060 @ 48523.43
+    sent: [{"side":"BUY","qty":0.0206,"price":48523.43,"status":"FILLED","quote":997.09}]
+    notes: starting balance: 1500 USDT (1500.00 USDT) · H4-A decision at the 2026-12-01T06:00 UTC close: Ladder: buy L1 (close 48,400 ≤ 48,500 = R 50,000 −3%).
+  bar +25 h: DONE — the next hourly close; Holding 1 lot(s); no lot at its target (close 49,100); next buy L2 at 47,000.
+    planned: -
+    sent: []
+    notes: missed interval: no cycle from 2026-12-01T06:05:00.000Z to 2026-12-02T07:05:00.000Z (1500 min, 1 daily close(s)); acting on the current valid target only · H4-A decision at the 2026-12-02T07:00 UTC close: Holding 1 lot(s); no lot at its target (close 49,100); next buy L2 at 47,000.
+  simulator submissions 1; orders ["BUY 0.0206 @ 48523.43 FILLED"]; external flows ["+1500 USDT"]; final {"USDT":502.910148,"BTC":0.0205794}; ledger {"BTC":0.0205794,"USDT":502.910148}
+  lots [{"level":1,"status":"OPEN","qty_net":0.0205794,"cost_usdt":997.0898520000002,"sold_qty":0,"proceeds_usdt":0,"realized_pnl":null,"exit_target_pct":null}]
+  [PASS] selection stored, account paused
+  [PASS] H4-A holds (2 % target, no aging)
+  [PASS] ledger equals simulator balances
+
+=== H4-B: lot buy with a lost response, then reconciled [ladder_aging@1, research verdict: rejected]
+  bar 05:00, response lost: DONE — Waiting for bt1x1l0: UNKNOWN, order outcome or fills unresolved; the ladder decision settles once it is final
+    planned: ladder_buy BUY 0.02060 @ 48523.43
+    sent: [{"side":"BUY","qty":0.0206,"price":48523.43,"status":"FILLED","quote":997.09}]
+    notes: starting balance: 1500 USDT (1500.00 USDT) · H4-B decision at the 2026-12-01T06:00 UTC close: Ladder: buy L1 (close 48,400 ≤ 48,500 = R 50,000 −3%).
+  next minute, new engine: reconciled: DONE — 1000 USDT free for a lot: every H4-B lot is 1000 USDT (registered parameter, not scaled); the account has 502.91 USDT free, so no lot can be bought; 1 open lot(s) still sell at their targets
+    planned: -
+    sent: []
+    notes: reconciled bt1x1l0: Binance status FILLED, executed 0.0206
+  next minute again: DONE — 1000 USDT free for a lot: every H4-B lot is 1000 USDT (registered parameter, not scaled); the account has 502.91 USDT free, so no lot can be bought; 1 open lot(s) still sell at their targets
+    planned: -
+    sent: []
+  simulator submissions 1; orders ["BUY 0.0206 @ 48523.43 FILLED"]; external flows ["+1500 USDT"]; final {"USDT":502.910148,"BTC":0.0205794}; ledger {"BTC":0.0205794,"USDT":502.910148}
+  lots [{"level":1,"status":"OPEN","qty_net":0.0205794,"cost_usdt":997.0898520000002,"sold_qty":0,"proceeds_usdt":0,"realized_pnl":null,"exit_target_pct":null}]
+  [PASS] selection stored, account paused
+  [PASS] order outcome unknown: no lot yet, decision pending (not settled)
+  [PASS] exactly one lot, from the booked fills; one submission; state settled with L1 disarmed
+  [PASS] ledger equals simulator balances
+
+=== H4-A small balance (90 USDT) [ladder_fixed2@1, research verdict: rejected]
+  bar 05:00 (active): DONE — 1000 USDT free for a lot: every H4-A lot is 1000 USDT (registered parameter, not scaled); the account has 90.00 USDT free, so no lot can be bought
+    planned: -
+    sent: []
+    notes: starting balance: 90 USDT (90.00 USDT) · H4-A decision at the 2026-12-01T06:00 UTC close: Skipped ladder buy: L1: only 90.00 USDT free.
+  simulator submissions 0; orders []; external flows ["+90 USDT"]; final {"USDT":90}; ledger {"USDT":90}
+  [PASS] selection stored, account paused
+  [PASS] no order sent
+  [PASS] decision is the strategy's skip ("only 90.00 USDT free")
+  [PASS] waiting reason names the 1,000 USDT lot and the 90 USDT available
+  [PASS] ledger equals simulator balances
+
+0 failed check(s)

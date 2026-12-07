@@ -1,7 +1,10 @@
 import { Pool, PoolClient } from 'pg';
 import { Bar, HOUR_MS } from '../strategy/types';
 import { DAY_MS } from '../strategy/daily';
-import { latestDailyCloseBar, standingTarget, StandingTarget } from './allocation';
+import { config } from '../config';
+import { getLadder, isLadder } from '../strategy/registry';
+import { latestDailyCloseBar, liveLookbackHours, standingTarget, StandingTarget } from './allocation';
+import { ladderBarsReady, ladderLegs, ladderRow, openLots, rowState, saveLadderRow, syncLadderLots } from './live-ladder';
 import { AccountInfo, ExchangeNotSent, ExchangeRejected, ExchangeUnknown, OrderState, SpotExchange, Trade } from './exchange';
 import { parseSymbol, SymbolRules } from './filters';
 import { LIVE_LOCK_NS, OPEN_LIVE_ORDER, liveTransaction } from './order-safety';
@@ -199,9 +202,12 @@ export class LiveEngine {
     const { rules, tickers, avgPrices } = await this.marketFor(holdings.map((h) => h.asset));
     res.flows = await this.detectFlows(lock, a, cycleId, holdings, rules, tickers, notes);
 
+    // H4 lot ladders decide per hourly bar from their lots, not from a target share.
+    if (isLadder(a.strategy_id)) return this.ladderStep({ lock, a, cycleId, res, finish, notes, acct, holdings, rules, tickers, avgPrices, connectionLost, now });
+
     // 3. Target as of the latest completed daily close.
     const dc = latestDailyCloseBar(now);
-    const bars = await this.opts.loadBars(dc - 2600 * HOUR_MS, dc + HOUR_MS);
+    const bars = await this.opts.loadBars(dc - liveLookbackHours(a.strategy_id) * HOUR_MS, dc + HOUR_MS);
     const target = standingTarget(a.strategy_id, bars, dc);
     res.target = target;
     const dataLate = !bars.some((b) => b.openTime === dc);
@@ -266,6 +272,94 @@ export class LiveEngine {
       ? legsWithConversions ? 'conversion proceeds to settle; the next cycle invests them' : allDone ? null : 'the next cycle to finish the remaining part of the rebalance'
       : plan.waitingFor ?? (target.share === null ? target.reason : this.idleReason(plan, target, dc, rebalance));
     return finish('DONE', waiting);
+  }
+
+  /** One H4 ladder step (see live-ladder.ts): settle a finished decision, then decide the latest closed hourly bar. */
+  private async ladderStep(x: {
+    lock: PoolClient; a: LiveAccountRow; cycleId: number; res: CycleResult; notes: string[]; acct: AccountInfo; holdings: Holding[];
+    rules: Map<string, SymbolRules>; tickers: Map<string, Ticker>; avgPrices: Map<string, number>; connectionLost: () => boolean; now: number;
+    finish: (status: string, waitingFor: string | null) => Promise<CycleResult>;
+  }): Promise<CycleResult> {
+    const { lock, a, res, notes, finish } = x;
+    const s = getLadder(a.strategy_id);
+    const tag = s.name.split(' ')[0];
+    const btc = x.rules.get('BTCUSDT');
+    const tk = x.tickers.get('BTCUSDT');
+    if (!btc || !tk) return finish('WAITING', 'BTCUSDT market data (no trading symbol or book)');
+    const lim = this.limits(a);
+    await syncLadderLots(lock, a.id, a.strategy_id, btc);
+    let row = await ladderRow(lock, a.id);
+    if (row && row.strategy_id !== a.strategy_id) row = null; // a different ladder was selected: its state starts fresh
+    const barsFor = (bar: number) => this.opts.loadBars(bar - (s.lookback - 1) * HOUR_MS, bar + HOUR_MS);
+    if (row?.pending) {
+      // The previous decision's orders are all final (reconcileOrders returned nothing open): settle it now.
+      const st = s.settle(row.pending.state, await barsFor(row.pending.bar), await openLots(lock, a.id));
+      await saveLadderRow(lock, a.id, a.strategy_id, st, null, null);
+      row = await ladderRow(lock, a.id);
+    }
+    const plan = planAllocation({
+      holdings: x.holdings, scope: a.scope, allowlist: a.allowlist, rules: x.rules, tickers: x.tickers, avgPrices: x.avgPrices, targetShare: null, rebalance: false, minGap: 0,
+      maxExposure: lim.maxExposure, feeRate: x.acct.takerCommission, maxSlippageBps: lim.maxSlippageBps, buyBlocked: null,
+    });
+    plan.legs = []; // ladders trade BTCUSDT lots only; other assets are left as they are
+    plan.targetShare = null; // a ladder has no target share (its lots decide)
+    plan.targetBtcValueUsdt = null;
+    plan.skipped = [];
+    plan.waitingFor = null;
+    res.plan = plan;
+    await this.recordEquity(lock, a, plan);
+
+    const lots = await openLots(lock, a.id);
+    const usdtFree = x.holdings.find((h) => h.asset === 'USDT')?.free ?? 0;
+    const btcHeld = x.holdings.filter((h) => h.asset === 'BTC').reduce((q, h) => q + h.free + h.locked, 0);
+    const lot = s.ladder.lotUsdt;
+    const small = usdtFree < lot ? `${lot} USDT free for a lot: every ${tag} lot is ${lot} USDT (registered parameter, not scaled); the account has ${usdtFree.toFixed(2)} USDT free, so no lot can be bought${lots.length ? `; ${lots.length} open lot(s) still sell at their targets` : ''}` : null;
+    const hb = Math.floor(x.now / HOUR_MS) * HOUR_MS - HOUR_MS; // latest closed hourly bar
+    const closeIso = new Date(hb + HOUR_MS).toISOString().slice(0, 16);
+    const lotsText = lots.length ? `${lots.length} open lot(s): ${lots.map((l) => `L${l.level} ${l.qtyNet.toFixed(8)} BTC @ ${l.entryPrice.toFixed(2)}`).join(', ')}` : 'no open lot';
+    if (row?.decided_bar && new Date(row.decided_bar).getTime() >= hb) {
+      const idle = this.canSendOrders(a);
+      const next = `the next hourly close (${new Date(hb + 2 * HOUR_MS).toISOString().slice(0, 16)} UTC); ${lotsText}`;
+      if (idle) return finish(a.state === 'paused' ? 'PAUSED' : 'BLOCKED', `${idle}; ${small ?? next}`);
+      return finish('DONE', small ?? next);
+    }
+    const bars = await barsFor(hb);
+    if (!ladderBarsReady(s, bars, hb)) return finish('WAITING', `the BTCUSDT 1h candle closing ${closeIso} UTC (not stored yet); no ladder decision without it`);
+    const spreadBps = ((tk.ask - tk.bid) / ((tk.ask + tk.bid) / 2)) * 1e4;
+    const costs = { feeBps: x.acct.takerCommission * 1e4, slipBps: spreadBps / 2 + config.extraSlippageBps };
+    const r = s.evaluate({ bars, lots, state: rowState(row), usdt: usdtFree, btc: btcHeld, maxExposure: lim.maxExposure, costs });
+    const buyBlocked = await this.dailyLossBlock(lock, a, lim, x.holdings, x.rules, x.tickers);
+    const { legs, skipped } = ladderLegs(s, r, lots, btc, tk, x.avgPrices.get('BTCUSDT') ?? null, lim.maxSlippageBps, x.acct.takerCommission, buyBlocked, lim.maxOrderUsdt);
+    plan.legs = legs;
+    plan.skipped = skipped;
+    notes.push(`${tag} decision at the ${closeIso} UTC close: ${r.reason}`);
+    if (skipped.length) notes.push(`not sent: ${skipped.map((k) => `${k.what}: ${k.reason}`).join('; ')}`);
+    const blocked = this.canSendOrders(a);
+    if (blocked || !legs.length) {
+      // This bar is decided; no fill happened, so the state settles on the current lots (the strategy's own rule).
+      await saveLadderRow(lock, a.id, a.strategy_id, s.settle(r.state, bars, lots), hb, null);
+      if (blocked) return finish(a.state === 'paused' ? 'PAUSED' : 'BLOCKED', legs.length ? `${blocked} — ${legs.length} ladder order(s) planned, not sent` : small ?? `${blocked}; ${r.reason}`);
+      return finish('DONE', small && !lots.length ? small : skipped.length ? skipped.map((k) => `${k.what}: ${k.reason}`).join('; ') : `the next hourly close; ${r.reason}`);
+    }
+    await saveLadderRow(lock, a.id, a.strategy_id, rowState(row), hb, { bar: hb, state: r.state });
+    let waiting: string | null = null;
+    for (const [k, leg] of legs.entries()) {
+      const o = await this.placeOrder(a, x.cycleId, k, leg, lock, x.connectionLost);
+      res.orders.push(o);
+      if (o.status === 'NOT_SENT') {
+        waiting = `${o.reason ?? 'not dispatched'} — remaining ladder orders not sent`;
+        break;
+      }
+      if (!FINAL.includes(o.status) && o.status !== 'PARTIALLY_FILLED_EXPIRED') {
+        waiting = `Waiting for ${o.clientOrderId}: ${o.status}, order outcome or fills unresolved; the ladder decision settles once it is final`;
+        break;
+      }
+    }
+    await syncLadderLots(lock, a.id, a.strategy_id, btc);
+    if (!waiting) {
+      await saveLadderRow(lock, a.id, a.strategy_id, s.settle(r.state, bars, await openLots(lock, a.id)), hb, null);
+    }
+    return finish('DONE', waiting ?? `the next hourly close; ${(await openLots(lock, a.id)).length} open lot(s)`);
   }
 
   private idleReason(plan: Plan, target: StandingTarget, dc: number, rebalance: boolean) {
@@ -536,9 +630,9 @@ export class LiveEngine {
   private async placeOrder(a: LiveAccountRow, cycleId: number, k: number, leg: Leg, lock: PoolClient, connectionLost: () => boolean): Promise<{ clientOrderId: string; status: string; executedQty: number; reason?: string }> {
     const cid = `bt${a.id}x${cycleId}l${k}`;
     const ins = await lock.query(
-      `INSERT INTO live_orders (account_id, cycle_id, client_order_id, purpose, symbol, side, type, time_in_force, price, quantity, status, reason)
-       VALUES ($1,$2,$3,$4,$5,$6,'LIMIT','IOC',$7,$8,'INTENT',$9) RETURNING id`,
-      [a.id, cycleId, cid, leg.purpose, leg.symbol, leg.side, leg.price, leg.quantity, leg.why],
+      `INSERT INTO live_orders (account_id, cycle_id, client_order_id, purpose, symbol, side, type, time_in_force, price, quantity, status, reason, ladder_level, ladder_lot_id, ladder_target_pct)
+       VALUES ($1,$2,$3,$4,$5,$6,'LIMIT','IOC',$7,$8,'INTENT',$9,$10,$11,$12) RETURNING id`,
+      [a.id, cycleId, cid, leg.purpose, leg.symbol, leg.side, leg.price, leg.quantity, leg.why, leg.ladder?.level ?? null, leg.ladder?.lotId ?? null, leg.ladder?.targetPct ?? null],
     );
     const id = Number(ins.rows[0].id);
     await this.opts.hooks?.beforeDispatch?.(cid, leg);

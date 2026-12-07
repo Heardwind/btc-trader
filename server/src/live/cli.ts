@@ -2,7 +2,8 @@ import { Pool } from 'pg';
 import { config } from '../config';
 import { migrate } from '../db/migrate';
 import { ACTIVATION_PHRASE, activateLiveAccount, createLiveAccount, disableLiveAccount, explainLiveOrder, setLivePause } from './accounts';
-import { BinanceSpotRest, loadCredentials } from './binance-spot';
+import { BinanceSpotRest } from './binance-spot';
+import { CredentialStore, restFor } from './credential-store';
 import { parseSymbol } from './filters';
 import { preflight } from './preflight';
 
@@ -34,8 +35,8 @@ async function main() {
     return a;
   };
   const exchange = (env: string) => {
-    if (env === 'testnet') return new BinanceSpotRest('testnet', loadCredentials(config.live.testnetKeyFile));
-    if (env === 'production') return new BinanceSpotRest('production', loadCredentials(config.live.productionKeyFile));
+    // Same source as the scheduler: the backend .env (or a legacy key file), see credential-store.ts.
+    if (env === 'testnet' || env === 'production') return restFor(env, new CredentialStore().credentials(env));
     throw new Error('simulator accounts are only used by the verification scripts');
   };
   try {

@@ -1,0 +1,82 @@
+[
+ {
+  "strategy": "trend_sma100d@1",
+  "tag": "H2",
+  "verdict": "rejected",
+  "selected": true,
+  "stored": "trend_sma100d@1",
+  "state": "paused",
+  "cycle": "PAUSED",
+  "waitingFor": "paused: strategy set to trend_sma100d@1; trading not started — 1 order(s) planned, not sent",
+  "planned": [
+   "rebalance SELL 0.00200 @ 59847.00"
+  ],
+  "notes": []
+ },
+ {
+  "strategy": "voltarget_50@1",
+  "tag": "H3",
+  "verdict": "passed",
+  "selected": true,
+  "stored": "voltarget_50@1",
+  "state": "paused",
+  "cycle": "PAUSED",
+  "waitingFor": "paused: strategy set to voltarget_50@1; trading not started — 1 order(s) planned, not sent",
+  "planned": [
+   "rebalance BUY 0.00830 @ 60153.01"
+  ],
+  "notes": []
+ },
+ {
+  "strategy": "donchian_ens25@1",
+  "tag": "H5",
+  "verdict": "rejected",
+  "selected": true,
+  "stored": "donchian_ens25@1",
+  "state": "paused",
+  "cycle": "PAUSED",
+  "waitingFor": "paused: strategy set to donchian_ens25@1; trading not started — 1 order(s) planned, not sent",
+  "planned": [
+   "rebalance BUY 0.00144 @ 60153.01"
+  ],
+  "notes": []
+ },
+ {
+  "strategy": "lowclose10_1d@1",
+  "tag": "H6",
+  "verdict": "rejected",
+  "selected": true,
+  "stored": "lowclose10_1d@1",
+  "state": "paused",
+  "cycle": "PAUSED",
+  "waitingFor": "paused: strategy set to lowclose10_1d@1; trading not started — 1 order(s) planned, not sent",
+  "planned": [
+   "rebalance BUY 0.00830 @ 60153.01"
+  ],
+  "notes": []
+ },
+ {
+  "strategy": "ladder_fixed2@1",
+  "tag": "H4-A",
+  "verdict": "rejected",
+  "selected": true,
+  "stored": "ladder_fixed2@1",
+  "state": "paused",
+  "cycle": "PAUSED",
+  "waitingFor": "paused: strategy set to ladder_fixed2@1; trading not started; 1000 USDT free for a lot: every H4-A lot is 1000 USDT (registered parameter, not scaled); the account has 500.00 USDT free, so no lot can be bought",
+  "planned": [],
+  "notes": []
+ },
+ {
+  "strategy": "ladder_aging@1",
+  "tag": "H4-B",
+  "verdict": "rejected",
+  "selected": true,
+  "stored": "ladder_aging@1",
+  "state": "paused",
+  "cycle": "PAUSED",
+  "waitingFor": "paused: strategy set to ladder_aging@1; trading not started; 1000 USDT free for a lot: every H4-B lot is 1000 USDT (registered parameter, not scaled); the account has 500.00 USDT free, so no lot can be bought",
+  "planned": [],
+  "notes": []
+ }
+]

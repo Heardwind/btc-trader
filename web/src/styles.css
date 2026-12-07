@@ -190,3 +190,31 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); cur
 .verdict.v-pending { color: var(--text-2); }
 tr.row-rejected td { opacity: 0.78; }
 tr.row-rejected td:last-child { opacity: 1; }
+
+/* Binance connection (live tab) */
+.sim-banner { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 12px, transparent 12px 24px); border: 2px dashed var(--accent); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+.empty-connect { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+button.primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 14px; font-weight: 600; cursor: pointer; }
+button.primary.big { font-size: 16px; padding: 10px 22px; }
+button.primary:disabled { opacity: .5; cursor: not-allowed; }
+.connect { margin-top: 12px; max-width: 860px; }
+.connect fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+.connect legend { font-weight: 700; margin-top: 8px; padding: 0; }
+.env-choice, .strategies { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.env-opt { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: 8px; padding: 10px; cursor: pointer; }
+.env-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.env-opt.prod.on { border-color: var(--sell, #c0392b); box-shadow: 0 0 0 1px var(--sell, #c0392b); }
+.connect .field { display: grid; gap: 4px; font-size: 13px; }
+.connect input:not([type=radio]), .connect select, .connect textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2, transparent); color: inherit; }
+.connect textarea.secret { font-family: ui-monospace, monospace; font-size: 12px; -webkit-text-security: disc; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.actions button:not(.primary) { border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; background: var(--surface); cursor: pointer; }
+.ok-box { border: 1px solid var(--good); border-radius: 8px; padding: 8px 12px; margin-top: 8px; color: var(--good); }
+.conn-card { margin: 12px 0; }
+.conn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.conn-grid .kpi-value { font-size: 17px; }
+.verdict { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid; vertical-align: 2px; text-transform: capitalize; }
+.verdict.v-rejected { color: var(--sell, #c0392b); border-color: currentColor; }
+.verdict.v-passed { color: var(--good); border-color: currentColor; }
+.verdict.v-pending { color: var(--text-2); border-color: currentColor; }
+.strategies { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }

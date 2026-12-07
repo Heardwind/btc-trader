@@ -4,11 +4,12 @@ import { config } from '../config';
 import { loadCandles } from '../db/candles';
 import { DbService } from '../db/db.service';
 import { setLivePause } from './accounts';
-import { BinanceSpotRest, loadCredentials } from './binance-spot';
+import { CredEnv, CredentialStatus, CredentialStore, restFor } from './credential-store';
 import { SpotExchange } from './exchange';
 import { LiveAccountRow, LiveEngine } from './live-engine';
 import { preflight } from './preflight';
 import { OPEN_LIVE_ORDER } from './order-safety';
+import { liveStrategyCatalog } from './allocation';
 
 /**
  * Runs live accounts on testnet and — only when LIVE_PRODUCTION_ENABLED=true and the account was activated —
@@ -17,11 +18,13 @@ import { OPEN_LIVE_ORDER } from './order-safety';
 @Injectable()
 export class LiveService {
   private readonly log = new Logger('Live');
-  private engines = new Map<number, LiveEngine>();
+  private engines = new Map<number, { env: string; engine: LiveEngine }>();
   private exchanges = new Map<string, SpotExchange | { error: string }>();
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
   lastTickAt: number | null = null;
+  /** The backend .env credential store: the one credential source for the scheduler and the connection checks. */
+  readonly store = new CredentialStore();
 
   constructor(private readonly db: DbService) {}
 
@@ -29,14 +32,37 @@ export class LiveService {
     if (this.exchanges.has(env)) return this.exchanges.get(env)!;
     let ex: SpotExchange | { error: string };
     try {
-      if (env === 'testnet') ex = new BinanceSpotRest('testnet', loadCredentials(config.live.testnetKeyFile), { recvWindowMs: config.live.recvWindowMs });
-      else if (env === 'production') ex = new BinanceSpotRest('production', loadCredentials(config.live.productionKeyFile), { recvWindowMs: config.live.recvWindowMs });
+      if (env === 'testnet' || env === 'production') ex = restFor(env, this.store.credentials(env));
       else ex = { error: 'simulator accounts run only in the verification scripts' };
     } catch (e) {
-      ex = { error: (e as Error).message }; // e.g. key file permissions; never includes key material
+      ex = { error: (e as Error).message }; // e.g. key file permissions or a malformed value; never includes key material
     }
     this.exchanges.set(env, ex);
     return ex;
+  }
+
+  credentialStatus(env: CredEnv): CredentialStatus {
+    return this.store.status(env);
+  }
+
+  /** After saving credentials: the next cycle of every account in env uses them (same as a restart for that env). */
+  reloadCredentials(env: CredEnv) {
+    this.exchanges.delete(env);
+    for (const [id, e] of this.engines) if (e.env === env) this.engines.delete(id);
+  }
+
+  /** Runs fn while no scheduler tick runs (and keeps ticks out until it returns). */
+  async exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    for (let i = 0; this.busy; i++) {
+      if (i > 1200) throw new Error('the live scheduler is busy; try again');
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    this.busy = true;
+    try {
+      return await fn();
+    } finally {
+      this.busy = false;
+    }
   }
 
   async start() {
@@ -59,7 +85,7 @@ export class LiveService {
         if (a.environment === 'production' && !config.live.productionEnabled) continue; // no private production call at all
         const ex = this.exchangeFor(a.environment);
         if ('error' in ex) continue;
-        let e = this.engines.get(a.id);
+        let e = this.engines.get(a.id)?.engine;
         if (!e) {
           e = new LiveEngine(this.db.pool, ex, a.id, {
             loadBars: (f, t) => loadCandles(this.db.pool, 'binance', 'BTCUSDT', f, t),
@@ -67,7 +93,7 @@ export class LiveService {
             productionEnabled: config.live.productionEnabled,
             log: (m) => this.log.log(m),
           });
-          this.engines.set(a.id, e);
+          this.engines.set(a.id, { env: a.environment, engine: e });
         }
         try {
           await e.cycle(this.engines.size && this.lastTickAt ? 'schedule' : 'startup');
@@ -80,6 +106,11 @@ export class LiveService {
       this.busy = false;
     }
   }
+}
+
+export function credentialLabel(s: CredentialStatus) {
+  const src = s.source === 'key-file' ? 'key file' : s.source === 'process-environment' ? 'server process environment' : 'backend .env';
+  return `${s.kind ?? ''} credentials loaded from the ${src} (server only)${s.conflict ? `; conflict: ${s.conflict}` : ''}`;
 }
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -138,11 +169,16 @@ export class LiveController {
       const nowEquity = cycle ? managed.reduce((s2, x) => s2 + (x.valueUsdt ?? 0), 0) : null;
       const nowBtc = managed.find((x) => x.asset === 'BTC')?.valueUsdt ?? 0;
       const conversions = orders.filter((o) => o.purpose === 'conversion');
+      const lots = await q(`SELECT id, strategy_id, level, status, entry_time, entry_price, qty_net, cost_usdt, sold_qty, proceeds_usdt, exit_time, exit_target_pct, realized_pnl, note FROM live_ladder_lots WHERE account_id=$1 ORDER BY (status='OPEN') DESC, id DESC LIMIT 30`, [a.id]);
+      const [ladder] = await q(`SELECT strategy_id, reference, reference_at, armed, decided_bar, pending IS NOT NULL AS pending FROM live_ladder_state WHERE account_id=$1`, [a.id]);
       const ex = a.environment === 'sim' ? null : this.live.exchangeFor(a.environment);
+      // Presence and source only, never a value. (Test fixtures may supply a minimal service without a store.)
+      const conn = a.environment === 'sim' || typeof this.live.credentialStatus !== 'function' ? null : this.live.credentialStatus(a.environment as CredEnv);
       out.push({
         id: a.id, name: a.name, environment: a.environment, strategyId: a.strategy_id, scope: a.scope, allowlist: a.allowlist, state: a.dispatch_pending && a.state !== 'active' ? a.state === 'paused' ? 'pause pending' : 'disable pending' : a.state,
         activatedAt: a.activated_at, pauseReason: a.pause_reason, limits: a.limits, lastCycleAt: a.last_cycle_at,
-        credentials: a.environment === 'sim' ? 'simulator' : ex && 'error' in ex ? `not usable: ${ex.error}` : ex?.hasCredentials ? 'key file loaded (server only)' : 'no key file configured',
+        credentials: a.environment === 'sim' ? 'simulator' : ex && 'error' in ex ? `not usable: ${ex.error}` : ex?.hasCredentials ? (conn ? credentialLabel(conn) : 'credentials loaded (server only)') : 'no credentials configured',
+        connection: conn,
         productionGate: a.environment !== 'production' ? null : config.live.productionEnabled ? 'LIVE_PRODUCTION_ENABLED=true' : 'LIVE_PRODUCTION_ENABLED is off: no production order can be sent',
         cycle: cycle && {
           id: cycle.id, at: cycle.started_at, status: cycle.status, waitingFor: cycle.waiting_for, notes: cycle.notes, targetShare: cycle.target_share, actualShare: cycle.actual_share,
@@ -154,6 +190,7 @@ export class LiveController {
           timeWeightedReturn: nowEquity !== null ? timeWeightedReturn(groups, nowEquity) : null, feesUsdt: Number(fees.usdt), fills: fees.n,
         },
         flows, orders, conversions, fills, equity, missedIntervals: missed, preflight: a.last_preflight,
+        strategy: liveStrategyCatalog().find((x) => x.id === a.strategy_id) ?? null, lots, ladder: ladder ?? null,
       });
     }
     return { productionEnabled: config.live.productionEnabled, paperMode: config.mode, cycleMs: config.live.cycleMs, lastTickAt: this.live.lastTickAt, accounts: out };

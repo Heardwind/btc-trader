@@ -39,13 +39,22 @@ export const config = {
     // Second, server-side gate for real money: production live accounts send orders only if this is exactly "true"
     // AND the account was activated with the typed confirmation phrase. Default: off.
     productionEnabled: process.env.LIVE_PRODUCTION_ENABLED === 'true',
-    // Key files live OUTSIDE the repository (chmod 600); paths only, never the keys themselves, appear in env/config.
+    // Credentials: BINANCE_TESTNET_* / BINANCE_PRODUCTION_* values in the backend .env, written by the dashboard
+    // (src/live/credential-store.ts). LIVE_ENV_FILE names that file; default: the repository's root .env, the file the
+    // server is started with (--env-file=../.env). Legacy: a key file outside the repository (chmod 600).
+    envFile: process.env.LIVE_ENV_FILE || undefined,
+    // Spot Testnet only, for the local simulator: an http://127.0.0.1 / localhost URL. Production cannot be redirected.
+    testnetBaseUrl: process.env.LIVE_TESTNET_BASE_URL || undefined,
     testnetKeyFile: process.env.BINANCE_TESTNET_KEY_FILE || undefined,
     productionKeyFile: process.env.BINANCE_PRODUCTION_KEY_FILE || undefined,
     cycleMs: num('LIVE_CYCLE_MS', 60_000),
     recvWindowMs: num('LIVE_RECV_WINDOW_MS', 5000),
   },
 };
+
+if (config.live.testnetBaseUrl && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(config.live.testnetBaseUrl)) {
+  throw new Error('LIVE_TESTNET_BASE_URL may only point at a local simulator (http://127.0.0.1:PORT)');
+}
 
 if (config.mode !== 'PAPER') {
   throw new Error('TRADING_MODE must stay PAPER: the paper engine never trades. Real orders use the live execution layer (docs/LIVE.md).');

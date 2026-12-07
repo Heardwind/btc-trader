@@ -112,7 +112,8 @@ describe('standing target (same frozen evaluate() as the backtest)', () => {
     expect(t.share).not.toBeNull();
     expect(t.band).toBe(0.1);
   });
-  it('rejects strategies not enabled for live', () => {
-    expect(() => standingTarget('ladder_fixed2@1', [], 0)).toThrow(/not enabled/);
+  it('refuses unregistered ids and gives ladders no standing target (they decide from lots)', () => {
+    expect(() => standingTarget('breakout_20d@1', [], 0)).toThrow(/not a registered Spot strategy/);
+    expect(() => standingTarget('ladder_fixed2@1', [], 0)).toThrow(/lot ladder/);
   });
 });
