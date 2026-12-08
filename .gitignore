@@ -15,3 +15,6 @@ binance-*.json
 # local IDE and assistant settings
 .idea/
 .claude/
+
+# database dumps made by deploy/laptop-dump.sh (contain your trading history)
+deploy/dumps/

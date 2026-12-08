@@ -1,0 +1,26 @@
+# Template: deploy/setup.sh fills in @USER@, @REPO@, @NODE@ and @PG@ and installs it as
+# /etc/systemd/system/btc-trader.service. One unit = exactly one backend process.
+[Unit]
+Description=btc-trader backend (API, dashboard, paper engines, live scheduler)
+Wants=network-online.target
+After=network-online.target @PG@
+Requires=@PG@
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@REPO@/server
+ExecStart=@NODE@ --env-file=@REPO@/.env dist/main.js
+Restart=always
+RestartSec=5
+# Ordinary stop: SIGTERM, then up to 30 s for shutdown hooks.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+# The dashboard saves Binance keys into @REPO@/.env (atomic rename in that directory).
+ReadWritePaths=@REPO@
+
+[Install]
+WantedBy=multi-user.target

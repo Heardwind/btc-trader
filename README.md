@@ -6,6 +6,8 @@ No exchange credentials are used anywhere. Live trading is not implemented and r
 
 Research findings and assumptions: [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
+Running it on a server (Oracle Cloud Always Free VM, SSH-tunnelled dashboard, laptop database migration): [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ## Stack
 
 - `server/`: NestJS 12 + TypeScript, PostgreSQL via `pg` (plain SQL migrations), native `fetch`.
