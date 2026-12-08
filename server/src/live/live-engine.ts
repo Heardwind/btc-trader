@@ -49,6 +49,12 @@ export interface LiveAccountRow {
   rebalance_pending: boolean;
   last_cycle_at: Date | null;
   last_preflight?: unknown;
+  // Dashboard holdings snapshot (live/holdings.ts, migration 013).
+  holdings?: import('./holdings').HoldingRow[] | null;
+  holdings_synced_at?: Date | null;
+  holdings_error?: string | null;
+  holdings_error_at?: Date | null;
+  trading_access?: import('./holdings').TradingAccess | null;
 }
 
 export interface CycleResult {

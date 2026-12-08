@@ -218,3 +218,10 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 .verdict.v-passed { color: var(--good); border-color: currentColor; }
 .verdict.v-pending { color: var(--text-2); border-color: currentColor; }
 .strategies { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.conn-state { font-size: 18px; }
+.holdings-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 12px; }
+.holdings td.mono, .holdings .num { font-variant-numeric: tabular-nums; }
+.confirm-box { border: 2px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.confirm-box table { margin: 8px 0; }
+.warn-box { border: 1px solid var(--serious); border-radius: 8px; padding: 6px 10px; margin-top: 6px; }
+button.danger { border-color: var(--serious); color: var(--serious); }

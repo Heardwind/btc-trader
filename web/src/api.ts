@@ -6,17 +6,21 @@ export async function get<T>(path: string): Promise<T> {
   return r.json();
 }
 
-/** Poll an endpoint. Keeps the last good value and reports when it is failing. */
-export function usePoll<T>(path: string | null, ms: number): { data: T | null; error: string | null; at: number | null } {
+/** Poll an endpoint. Keeps the last good value and reports when it is failing. reload() fetches now and keeps the
+ *  current value on screen meanwhile (a new path clears it, since it is a different resource). */
+export function usePoll<T>(path: string | null, ms: number): { data: T | null; error: string | null; at: number | null; reload: () => void } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [at, setAt] = useState<number | null>(null);
+  const [nonce, setNonce] = useState(0);
   const pathRef = useRef(path);
+  const loadedPath = useRef<string | null>(null);
   pathRef.current = path;
   useEffect(() => {
     if (!path) return;
     let alive = true;
-    setData(null);
+    if (loadedPath.current !== path) setData(null);
+    loadedPath.current = path;
     const load = () =>
       get<T>(path)
         .then((d) => {
@@ -33,8 +37,8 @@ export function usePoll<T>(path: string | null, ms: number): { data: T | null; e
       alive = false;
       clearInterval(t);
     };
-  }, [path, ms]);
-  return { data, error, at };
+  }, [path, ms, nonce]);
+  return { data, error, at, reload: () => setNonce((n) => n + 1) };
 }
 
 // ---- API shapes (subset of what the server returns) ----

@@ -123,14 +123,36 @@ live account is your decision, not a research recommendation.
 
 ## 5. One-time steps to connect a dedicated Binance account
 
-**From the dashboard (no files, paths or CLI needed):** open the dashboard on the server as `http://127.0.0.1:3000`,
-go to **Live (Binance Spot) → Connect Binance**, keep **Spot Testnet**, choose HMAC or Ed25519, enter the key, then
-**Test connection** (a signed, read-only account check; nothing is saved, no order is sent). Then choose a label and a
-strategy and click **Save connection (paused)**. The credentials go to the backend `.env`, and the account is created
-**paused**. The card then shows the environment, connection status, strategy, BTC/USDT balances, last sync and trading
-state. **Start Testnet trading** is a separate button (testnet only). It activates the account through the same
-engine. Saving production credentials never enables production trading and never touches `LIVE_PRODUCTION_ENABLED`.
-Production still needs the typed activation and the server switch below.
+**From the dashboard (no files, paths or CLI needed):** open the dashboard on the server as `http://127.0.0.1:3000`
+(or the Vite dev server, `http://localhost:5173`), go to **Live (Binance Spot) → Connect Binance**, choose the
+environment and HMAC or Ed25519, enter the key, then **Test connection**. Then choose a label and a strategy and click
+**Save connection (paused)**.
+
+- **Connecting is passive.** Test connection, Save, opening the dashboard, Refresh balances and selecting a strategy send
+  no order and convert nothing. A new connection starts **paused** and stays paused across reloads and restarts.
+- **A connection is a successful signed `GET /api/v3/account`.** Binance reports permission groups such as
+  `TRD_GRP_072`, not `SPOT`, and a zero BTC/USDT balance is fine. A **read-only key connects and saves**: it shows the
+  holdings and explains why it cannot trade. The only key property that blocks saving is the ability to withdraw.
+- **Spot holdings** on the card: every nonzero balance of the Spot wallet (free, locked, total, exactly as Binance
+  reports them), plus BTC and USDT even at zero; the last successful sync, whether the data is stale, and **Refresh
+  balances**. Syncs are read-only (`GET /api/v3/account`; on production also the key's `apiRestrictions`). They run on
+  Save, on Refresh, at every scheduler tick (also while paused and after a restart) and on **production also while
+  `LIVE_PRODUCTION_ENABLED` is off**. With the gate off, no production order cycle runs at all. Funding, Earn, Margin and
+  Futures wallets are not included.
+- The card shows connection and trading separately, e.g. **Production · Connected · Paused**.
+- **Start trading** is the one action that lets the scheduler send orders, on testnet and production. It re-checks on
+  the server at the moment of the click: account state, no unresolved dispatch, usable credentials, what Binance says
+  the key may do (`canTrade`; on production "Enable Spot & Margin Trading" and no withdrawals), and for production
+  `LIVE_PRODUCTION_ENABLED=true`. If anything is missing it says exactly what, and the holdings stay visible. Otherwise it
+  shows a confirmation: the strategy, the capital managed and the limits (max BTC share, daily loss limit, slippage,
+  per-order cap, lot size), **which existing assets it may convert** and which it leaves as they are, and the orders it
+  would place right now. The first production start also needs the typed phrase `ACTIVATE <label> ON PRODUCTION`.
+  With the default scope (the whole account), a position strategy converts every other asset with a market into
+  BTC/USDT; to keep other assets untouched use a dedicated sub-account or an `--allowlist` account (CLI).
+- **Stop trading** pauses the strategy (persistent). It sells and converts nothing; the account stays connected and the
+  scheduler keeps reconciling earlier orders and fills. It shows **Pause pending** while an order dispatch granted before
+  the stop may still reach Binance, and **Paused** once no new order can be dispatched. Starting again needs another
+  click on Start trading (the dashboard's old Resume no longer starts a Binance account).
 
 The CLI path below remains supported. Testnet first. The steps are identical, with `testnet` in place of `production`.
 

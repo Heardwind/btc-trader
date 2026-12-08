@@ -6,6 +6,9 @@ export interface Balance {
   asset: string;
   free: number;
   locked: number;
+  /** Binance's exact decimal strings (the numbers above are for arithmetic; display uses these when present). */
+  freeText?: string;
+  lockedText?: string;
 }
 
 export interface AccountInfo {

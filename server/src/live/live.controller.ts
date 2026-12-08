@@ -8,6 +8,7 @@ import { CredEnv, CredentialStatus, CredentialStore, restFor } from './credentia
 import { SpotExchange } from './exchange';
 import { LiveAccountRow, LiveEngine } from './live-engine';
 import { preflight } from './preflight';
+import { holdingsView, recordHoldingsError, syncHoldings } from './holdings';
 import { OPEN_LIVE_ORDER } from './order-safety';
 import { liveStrategyCatalog } from './allocation';
 import { liveEquityView, liveFeedView, liveFillsView, liveStateView } from './live-views';
@@ -83,9 +84,17 @@ export class LiveService {
       const accts: LiveAccountRow[] = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE environment IN ('testnet','production') AND
           (state <> 'disabled' OR EXISTS (SELECT 1 FROM live_orders WHERE account_id=live_accounts.id AND ${OPEN_LIVE_ORDER})) ORDER BY id`)).rows;
       for (const a of accts) {
-        if (a.environment === 'production' && !config.live.productionEnabled) continue; // no private production call at all
         const ex = this.exchangeFor(a.environment);
-        if ('error' in ex) continue;
+        if ('error' in ex) {
+          if (a.state !== 'disabled') await recordHoldingsError(this.db.pool, a.id, ex.error).catch(() => undefined);
+          continue;
+        }
+        // Production with LIVE_PRODUCTION_ENABLED off: read-only holdings sync only (GET /api/v3/account and the key's
+        // restrictions). No order cycle runs, so no order can be planned for dispatch or sent.
+        if (a.environment === 'production' && !config.live.productionEnabled) {
+          if (a.state !== 'disabled') await syncHoldings(this.db.pool, ex, a.id, a.environment);
+          continue;
+        }
         let e = this.engines.get(a.id)?.engine;
         if (!e) {
           e = new LiveEngine(this.db.pool, ex, a.id, {
@@ -102,6 +111,8 @@ export class LiveService {
           this.log.error(`live cycle ${a.name}: ${(err as Error).message}`);
           await this.db.event('error', 'live_cycle_error', `[live ${a.name}] cycle failed: ${(err as Error).message}`);
         }
+        // The dashboard's Spot holdings: every balance, read even when the cycle stopped early (e.g. waiting on an order).
+        if (a.state !== 'disabled') await syncHoldings(this.db.pool, ex, a.id, a.environment);
       }
     } finally {
       this.busy = false;
@@ -180,7 +191,8 @@ export class LiveController {
         activatedAt: a.activated_at, pauseReason: a.pause_reason, limits: a.limits, lastCycleAt: a.last_cycle_at,
         credentials: a.environment === 'sim' ? 'simulator' : ex && 'error' in ex ? `not usable: ${ex.error}` : ex?.hasCredentials ? (conn ? credentialLabel(conn) : 'credentials loaded (server only)') : 'no credentials configured',
         connection: conn,
-        productionGate: a.environment !== 'production' ? null : config.live.productionEnabled ? 'LIVE_PRODUCTION_ENABLED=true' : 'LIVE_PRODUCTION_ENABLED is off: no production order can be sent',
+        holdings: holdingsView(a, config.live.cycleMs),
+        productionGate: a.environment !== 'production' ? null : config.live.productionEnabled ? 'LIVE_PRODUCTION_ENABLED=true' : 'LIVE_PRODUCTION_ENABLED is off: no production order can be sent; holdings are still read (read-only)',
         cycle: cycle && {
           id: cycle.id, at: cycle.started_at, status: cycle.status, waitingFor: cycle.waiting_for, notes: cycle.notes, targetShare: cycle.target_share, actualShare: cycle.actual_share,
           equityUsdt: cycle.equity_usdt, asOfDailyClose: cycle.as_of_daily_close, holdings: cycle.holdings, plan: cycle.plan,
@@ -235,6 +247,9 @@ export class LiveController {
   @Post(':id/resume')
   async resume(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
     localOnly(req);
+    // Trading on a Binance account starts only through Start trading, which re-checks the key's permissions and the
+    // production gate at the moment of the click (POST /api/live/connection/:id/start).
+    if ((await this.acct(id)).environment !== 'sim') throw new BadRequestException('use Start trading on the connection card (it re-checks the key permissions and the production gate)');
     await setLivePause(this.db.pool, id, false, '').catch((e) => {
       throw new BadRequestException((e as Error).message);
     });

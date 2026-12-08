@@ -125,6 +125,10 @@ export class BinanceSpotRest implements SpotExchange {
       // A caller may fix the timestamp and recvWindow (order dispatch does, so the deadline is known in advance).
       if (!q.has('recvWindow')) q.set('recvWindow', String(this.recvWindowMs));
       if (!q.has('timestamp')) q.set('timestamp', String(Date.now() + this.offsetMs));
+      // Binance accepts only ^[0-9]{1,20}$ milliseconds. Refuse anything else here, before a byte is sent.
+      if (!/^[0-9]{1,20}$/.test(q.get('timestamp') ?? '') || !/^[0-9]{1,20}$/.test(q.get('recvWindow') ?? '')) {
+        throw new ExchangeNotSent(`${method} ${path}: timestamp/recvWindow must be integer milliseconds (request not sent)`);
+      }
       const payload = q.toString();
       q.set('signature', '__SIG__');
       headers['X-MBX-APIKEY'] = this.creds.apiKey;
@@ -169,12 +173,26 @@ export class BinanceSpotRest implements SpotExchange {
     return Date.now() + this.offsetMs;
   }
 
+  /**
+   * Exchange time, and the offset signed requests use (serverTime - localTime, integer ms). The first call on a fresh
+   * client also pays DNS/TCP/TLS setup before Binance stamps its time, so its midpoint overstates the offset by up to
+   * half the setup time (enough on a slow link to sign >1 s in Binance's future: -1021). So it samples twice and keeps
+   * the sample with the shortest round trip (a warm connection), rounded to whole milliseconds and kept inside the
+   * bounds that sample proves: serverTime - t1 <= offset <= serverTime - t0.
+   */
   async serverTime() {
-    const t0 = Date.now();
-    const r = (await this.request('GET', '/api/v3/time', {}, false)) as { serverTime: number };
-    const t1 = Date.now();
-    this.offsetMs = r.serverTime - (t0 + t1) / 2;
-    return r.serverTime;
+    let best: { serverTime: number; rtt: number; offset: number } | null = null;
+    for (let i = 0; i < 2; i++) {
+      const t0 = Date.now();
+      const r = (await this.request('GET', '/api/v3/time', {}, false)) as { serverTime: number };
+      const t1 = Date.now();
+      const st = Number(r.serverTime);
+      if (!Number.isSafeInteger(st)) throw new ExchangeUnknown(`GET /api/v3/time: serverTime is not integer milliseconds`);
+      const offset = Math.min(st - t0, Math.max(st - t1, Math.round(st - (t0 + t1) / 2)));
+      if (!best || t1 - t0 < best.rtt) best = { serverTime: st, rtt: t1 - t0, offset };
+    }
+    this.offsetMs = best!.offset;
+    return best!.serverTime;
   }
 
   async exchangeInfo(symbols: string[]) {
@@ -209,7 +227,7 @@ export class BinanceSpotRest implements SpotExchange {
       permissions: (a.permissions as string[]) ?? [],
       takerCommission: cr ? num(cr.taker) : num(a.takerCommission) / 10_000,
       makerCommission: cr ? num(cr.maker) : num(a.makerCommission) / 10_000,
-      balances: ((a.balances as { asset: string; free: string; locked: string }[]) ?? []).map((b) => ({ asset: b.asset, free: num(b.free), locked: num(b.locked) })),
+      balances: ((a.balances as { asset: string; free: string; locked: string }[]) ?? []).map((b) => ({ asset: b.asset, free: num(b.free), locked: num(b.locked), freeText: String(b.free), lockedText: String(b.locked) })),
       uid: a.uid !== undefined ? num(a.uid) : undefined,
       updateTime: a.updateTime !== undefined ? num(a.updateTime) : undefined,
     };

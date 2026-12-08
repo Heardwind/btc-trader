@@ -9,6 +9,10 @@
  *   creds.json: {"hmac":[{"apiKey":"...","secret":"..."}], "ed25519":[{"apiKey":"...","publicKeyPem":"..."}],
  *                "balances":{"<apiKey>":{"USDT":0}}}
  *
+ *   optional "readOnly":["<apiKey>"]: a key without "Enable Spot & Margin Trading": the account read reports
+ *   canTrade=false and POST /api/v3/order answers -2015 (as Binance does for such a key).
+ * Accounts report permission groups like Binance does today ("TRD_GRP_072", "PRE_MARKET"), not "SPOT".
+ *
  * Test-only endpoints (loopback): GET /__sim/stats (request counts, order submissions), POST /__sim/deposit?asset=&amount=
  */
 const http = require('http');
@@ -21,6 +25,7 @@ const cfg = JSON.parse(readFileSync(process.env.SIM_CREDENTIALS, 'utf8'));
 const keys = new Map();
 for (const k of cfg.hmac ?? []) keys.set(k.apiKey, { kind: 'HMAC', secret: k.secret });
 for (const k of cfg.ed25519 ?? []) keys.set(k.apiKey, { kind: 'Ed25519', pub: createPublicKey(k.publicKeyPem) });
+const readOnly = new Set(cfg.readOnly ?? []);
 
 // One simulated account per API key (each key = a separate Binance account).
 const accounts = new Map();
@@ -102,11 +107,15 @@ http
         stats.rejectedAuth++;
         return send(res, ...a.err);
       }
+      if (u.pathname === '/api/v3/order' && req.method === 'POST' && readOnly.has(a.apiKey)) {
+        stats.rejectedReadOnly = (stats.rejectedReadOnly ?? 0) + 1;
+        return send(res, 401, { code: -2015, msg: 'Invalid API-key, IP, or permissions for action.' });
+      }
       const ex = sim(a.apiKey);
       const q = a.q;
       if (u.pathname === '/api/v3/account') {
         const acct = await ex.account();
-        return send(res, 200, { canTrade: true, canWithdraw: false, canDeposit: true, accountType: 'SPOT', permissions: ['SPOT'], updateTime: acct.updateTime, uid: 1,
+        return send(res, 200, { canTrade: !readOnly.has(a.apiKey), canWithdraw: false, canDeposit: true, accountType: 'SPOT', permissions: ['TRD_GRP_072', 'PRE_MARKET'], updateTime: acct.updateTime, uid: 1,
           commissionRates: { maker: String(acct.makerCommission), taker: String(acct.takerCommission), buyer: '0', seller: '0' },
           balances: acct.balances.map((b) => ({ asset: b.asset, free: s8(b.free), locked: s8(b.locked) })) });
       }

@@ -11,3 +11,7 @@ server/backtest-eval-inputs.json
 *.pem
 *.key
 binance-*.json
+
+# local IDE and assistant settings
+.idea/
+.claude/

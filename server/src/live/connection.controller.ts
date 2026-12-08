@@ -3,7 +3,9 @@ import type { Request } from 'express';
 import { randomBytes, timingSafeEqual } from 'crypto';
 import { config } from '../config';
 import { DbService } from '../db/db.service';
-import { ACTIVATION_PHRASE, activateLiveAccount, changeLiveStrategy, createLiveAccount, setLivePause } from './accounts';
+import { changeLiveStrategy, createLiveAccount } from './accounts';
+import { holdingsFrom, holdingsView, recordHoldings, recordHoldingsError, syncHoldings } from './holdings';
+import { startCheck, startTrading, stopTrading } from './trading-control';
 import { LIVE_STRATEGIES, liveStrategyCatalog } from './allocation';
 import { credentialsFromValues } from './binance-spot';
 import { CRED_ENVS, CredEnv, CredentialInput, restFor, varName } from './credential-store';
@@ -66,9 +68,12 @@ function parseInput(b: ConnBody): { env: CredEnv; input: CredentialInput } {
   return { env, input };
 }
 
-/** Balances relevant to the dashboard from a check, without other account details. */
-const balancesOf = (acct: { balances: { asset: string; free: number; locked: number }[] } | null) =>
-  acct && { BTC: acct.balances.find((b) => b.asset === 'BTC') ?? { asset: 'BTC', free: 0, locked: 0 }, USDT: acct.balances.find((b) => b.asset === 'USDT') ?? { asset: 'USDT', free: 0, locked: 0 }, otherAssets: acct.balances.filter((b) => !['BTC', 'USDT'].includes(b.asset) && b.free + b.locked > 0).map((b) => b.asset) };
+/**
+ * The one signed check behind both "Test connection" and "Save": a fresh client per call, so the clock offset is
+ * measured against this environment's own GET /api/v3/time right before the signed GET /api/v3/account, and every
+ * signed request takes a new integer-millisecond timestamp when it is built (nothing is reused across requests).
+ */
+export const checkEnteredCredentials = (env: CredEnv, input: CredentialInput) => connectionCheck(restFor(env, credentialsFromValues(input)), env);
 
 @Controller('api/live/connection')
 export class LiveConnectionController {
@@ -93,8 +98,8 @@ export class LiveConnectionController {
   async test(@Body() body: ConnBody, @Req() req: Request) {
     operatorOnly(req, true);
     const { env, input } = parseInput(body);
-    const chk = await connectionCheck(restFor(env, credentialsFromValues(input)), env);
-    return { ok: chk.ok, environment: env, problems: chk.problems, warnings: chk.warnings, permissions: chk.report.permissions ?? null, balances: balancesOf(chk.account), at: new Date().toISOString() };
+    const chk = await checkEnteredCredentials(env, input);
+    return { ok: chk.ok, environment: env, problems: chk.problems, warnings: chk.warnings, permissions: chk.report.permissions ?? null, holdings: chk.account && holdingsFrom(chk.account.balances), access: chk.access, at: new Date().toISOString() };
   }
 
   /**
@@ -127,7 +132,7 @@ export class LiveConnectionController {
           throw new ConflictException(`credentials not replaced: ${open.map((o) => `${o.name} order ${o.client_order_id}`).join(', ')} still need${open.length > 1 ? '' : 's'} reconciliation with the current ${env} credentials (docs/LIVE.md §7).`);
         }
       }
-      const chk = await connectionCheck(restFor(env, credentialsFromValues(input)), env);
+      const chk = await checkEnteredCredentials(env, input);
       if (!chk.ok) return { ok: false as const, problems: chk.problems, warnings: chk.warnings };
       if (!same) {
         await this.live.store.save(env, input);
@@ -150,10 +155,12 @@ export class LiveConnectionController {
           client.release();
         }
       }
-      const connection = { kind: 'connection', at: new Date().toISOString(), ok: true, readOnly: true, problems: [], warnings: chk.warnings, permissions: chk.report.permissions ?? null, balances: balancesOf(chk.account) };
+      const connection = { kind: 'connection', at: new Date().toISOString(), ok: true, readOnly: true, problems: [], warnings: chk.warnings, permissions: chk.report.permissions ?? null };
       await pool.query(`UPDATE live_accounts SET last_preflight=$2 WHERE id=$1`, [id, JSON.stringify(connection)]);
+      // The holdings this check just read are shown at once (no second request); later syncs keep them current.
+      await recordHoldings(pool, id!, chk.account!, chk.access!);
       await this.db.event('info', 'live_connection', `${env} credentials ${same ? 'unchanged' : 'saved to the backend .env'} (${input.kind}); account ${name} ${created ? 'created PAUSED' : `kept ${existing.state}`}`);
-      return { ok: true as const, accountId: id, created, credentialsChanged: !same, warnings: chk.warnings, balances: connection.balances };
+      return { ok: true as const, accountId: id, created, credentialsChanged: !same, warnings: chk.warnings, holdings: holdingsFrom(chk.account!.balances), access: chk.access };
     });
     if (result.ok) void this.live.tick().catch(() => undefined); // first read-only sync now instead of at the next interval
     return result;
@@ -174,29 +181,58 @@ export class LiveConnectionController {
     return { ok: true, ...r };
   }
 
-  /** Testnet only: starts trading through the existing activation / resume path. Production is never started here. */
+  /** Read-only sync of the account's Spot holdings (signed GET /api/v3/account only). Works while paused. */
+  @Post(':id/refresh')
+  @HttpCode(200)
+  async refresh(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    operatorOnly(req, true);
+    const a = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE id=$1`, [id])).rows[0];
+    if (!a) throw new BadRequestException('no such account');
+    if (a.environment !== 'testnet' && a.environment !== 'production') throw new BadRequestException('simulator accounts are not synced from the dashboard');
+    const ex = this.live.exchangeFor(a.environment);
+    const r = 'error' in ex ? { ok: false, error: ex.error } : await syncHoldings(this.db.pool, ex, id, a.environment);
+    if ('error' in ex) await recordHoldingsError(this.db.pool, id, ex.error);
+    const row = (await this.db.pool.query(`SELECT * FROM live_accounts WHERE id=$1`, [id])).rows[0];
+    return { ...r, holdings: holdingsView(row, config.live.cycleMs) };
+  }
+
+  /** What Start would do, and why it is unavailable if it is. Read-only (account, key permissions, market data). */
+  @Get(':id/start-check')
+  async startCheck(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    operatorOnly(req, false);
+    return startCheck(this.db.pool, this.live, id).catch((e) => {
+      throw new BadRequestException((e as Error).message);
+    });
+  }
+
+  /**
+   * Start trading: the one explicit action that lets the scheduler send orders for the selected strategy, on testnet or
+   * production. All checks are re-run on the server now; production also needs LIVE_PRODUCTION_ENABLED=true and, the
+   * first time, the typed activation phrase.
+   */
   @Post(':id/start')
   @HttpCode(200)
-  async start(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+  async start(@Param('id', ParseIntPipe) id: number, @Body() body: { confirm?: string }, @Req() req: Request) {
     operatorOnly(req, true);
-    const pool = this.db.pool;
-    const r = await this.live.exclusive(async () => {
-      const a = (await pool.query(`SELECT * FROM live_accounts WHERE id=$1`, [id])).rows[0];
-      if (!a) throw new BadRequestException('no such account');
-      if (a.environment !== 'testnet') throw new BadRequestException('production is started only by the typed activation on the server with LIVE_PRODUCTION_ENABLED (docs/LIVE.md §5), never from the browser');
-      if (a.state === 'active') return { ok: true, state: 'active' };
-      if (a.state !== 'paused') throw new BadRequestException(`account is ${a.state}`);
-      const st = this.live.credentialStatus('testnet');
-      if (!st.configured || st.error) throw new BadRequestException(`testnet credentials not usable: ${st.error ?? 'none saved'}`);
-      try {
-        if (a.activated_at) await setLivePause(pool, id, false, '');
-        else await activateLiveAccount(pool, a.name, ACTIVATION_PHRASE(a.name, 'testnet'), 'Spot Testnet trading started from the dashboard');
-      } catch (e) {
-        throw new BadRequestException((e as Error).message);
-      }
-      return { ok: true, state: 'active' };
-    });
+    const r = await this.live.exclusive(() => startTrading(this.db.pool, this.live, id, body?.confirm === undefined ? undefined : String(body.confirm)).catch((e) => {
+      throw new BadRequestException((e as Error).message);
+    }));
     void this.live.tick().catch(() => undefined);
-    return r;
+    return { ok: true, state: r.state };
+  }
+
+  /**
+   * Stop trading: persistent pause. Sells nothing; the connection, holdings and reconciliation of earlier orders stay.
+   * Not queued behind a running cycle: the pause is written at once, and a dispatch granted before it is reported as
+   * "pause pending" until it is resolved.
+   */
+  @Post(':id/stop')
+  @HttpCode(200)
+  async stop(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    operatorOnly(req, true);
+    const state = await stopTrading(this.db.pool, id).catch((e) => {
+      throw new BadRequestException((e as Error).message);
+    });
+    return { ok: true, state };
   }
 }

@@ -1,0 +1,35 @@
+backend #1 up
+[PASS] Test connection with a read-only key on a zero-BTC/USDT account: "Connection OK" (no SPOT-permission error)
+[PASS] Test shows a "Spot holdings" table: BTC and USDT at zero, every other nonzero balance with free/locked/total, exact precision
+[PASS] Test says this key is view-only and why (canTrade=false)
+  screenshot 01-test-read-only-key.png
+[PASS] Save with the read-only key: one account, PAUSED, never activated
+[PASS] card shows the states separately: "Spot Testnet · Connected · Paused"
+[PASS] card shows the full Spot holdings table right after saving, last successful sync and "current"
+[PASS] read-only key: Start trading is unavailable and says exactly why; holdings stay visible
+  screenshot 02-read-only-start-unavailable.png
+[PASS] zero order submissions so far (test, save, dashboard, start check)
+backend #2 up
+[PASS] after reload and backend restart: paused, holdings visible, re-read after the restart
+[PASS] trading key saved: holdings BTC 0.002, USDT 500, ETH 0.5, XYZ 7; still paused
+[PASS] strategy selected while paused (H2): stored, still paused
+[PASS] Refresh balances re-reads the account (a 0.00000001 USDT deposit appears exactly) and updates the sync time
+backend #3 up
+[PASS] BEFORE START: zero order submissions and zero conversions after test, save, reload, restarts, refresh and strategy selection
+  screenshot 03-trading-key-paused.png
+[PASS] Start confirmation shows the strategy, its limits and which existing assets it may convert (ETH), and what stays (XYZ)
+[PASS] still zero submissions while the confirmation is open
+  screenshot 04-start-confirmation.png
+[PASS] after Start: the scheduler sends the strategy's orders (conversion of ETH included)
+  screenshot 05-trading.png
+[PASS] Stop: confirmed "Paused" (no dispatch grant outstanding), account still connected, holdings visible
+[PASS] after the confirmed Stop: zero new dispatches over 2+ scheduler cycles, which keep running paused (reconciling)
+[PASS] Stop did not liquidate or convert: every holding is identical before Stop and after Stop + 2 cycles + a refresh while paused
+[PASS] refresh while paused: still zero new dispatches
+[PASS] Start trading is needed again (the button is shown; Resume is gone)
+[PASS] the old Resume endpoint no longer starts a Binance account (Start trading re-checks permissions)
+  screenshot 06-stopped-paused.png
+[PASS] production untouched: LIVE_PRODUCTION_ENABLED=false and production lines identical; no production account
+
+simulator stats: {"requests":117,"signed":33,"rejectedAuth":0,"orderSubmissions":2,"byPath":{"GET /api/v3/time":30,"GET /api/v3/account":26,"GET /api/v3/exchangeInfo":8,"GET /api/v3/ticker/bookTicker":12,"GET /api/v3/avgPrice":21,"GET /api/v3/openOrders":3,"GET /__sim/stats":12,"POST /__sim/deposit":1,"POST /api/v3/order":2,"GET /api/v3/myTrades":2}}
+23 checks, 0 failed

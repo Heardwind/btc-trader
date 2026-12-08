@@ -57,7 +57,35 @@ export async function operatorPost<T>(info: ConnInfo, path: string, body: unknow
   return j as T;
 }
 
-type Check = { ok: boolean; problems: string[]; warnings: string[]; balances: null | { BTC: { free: number; locked: number }; USDT: { free: number; locked: number }; otherAssets: string[] }; at?: string };
+export type HoldingRow = { asset: string; free: string; locked: string; total: string };
+export type TradingAccess = { canTrade: boolean; keyCanTrade: boolean | null; keyCanWithdraw: boolean | null; permissions: string[]; accountType: string; reasons: string[]; checkedAt: string };
+type Check = { ok: boolean; problems: string[]; warnings: string[]; holdings: HoldingRow[] | null; access: TradingAccess | null; at?: string };
+
+/** Every nonzero balance of the Binance Spot wallet, exactly as Binance reports it (decimal strings, no rounding). */
+export function HoldingsTable({ rows, caption }: { rows: HoldingRow[] | null; caption?: string }) {
+  return (
+    <table className="data small holdings" aria-label="Spot holdings">
+      {caption && <caption className="muted small">{caption}</caption>}
+      <thead><tr><th>Asset</th><th className="num">Free</th><th className="num">Locked</th><th className="num">Total</th></tr></thead>
+      <tbody>
+        {(rows ?? []).map((r) => (
+          <tr key={r.asset} data-asset={r.asset}><td><b>{r.asset}</b></td><td className="num mono">{r.free}</td><td className="num mono">{r.locked}</td><td className="num mono">{r.total}</td></tr>
+        ))}
+        {!rows && <tr><td colSpan={4} className="muted">not read yet</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+/** Whether this key can trade, as Binance reported it on the last read. Shown separately from the connection. */
+export function AccessLine({ access }: { access: TradingAccess | null }) {
+  if (!access) return null;
+  return access.reasons.length ? (
+    <div className="small warn-box" role="note"><b>View only: this key cannot start trading.</b> {access.reasons.join(' · ')}</div>
+  ) : (
+    <div className="small muted">Trading permission: Binance reports canTrade=true{access.keyCanTrade === true ? ' and the key has "Enable Spot & Margin Trading"' : ''}. Trading still starts only when you press Start trading.</div>
+  );
+}
 
 export function SimulatorBanner({ info }: { info: ConnInfo | null }) {
   if (!info?.testnetEndpoint.startsWith('local simulator')) return null;
@@ -91,7 +119,7 @@ export function ConnectForm({ info, fixed, onDone, onCancel }: { info: ConnInfo;
     try {
       const r = await operatorPost<Check>(info, '/api/live/connection/test', creds());
       setCheck(r);
-      setMsg({ ok: r.ok, text: r.ok ? 'Connection OK: signed read-only account check passed. Nothing was saved and no order was sent.' : `Connection failed: ${r.problems.join(' · ')}` });
+      setMsg({ ok: r.ok, text: r.ok ? 'Connection OK: signed read-only account check passed. Nothing was saved, no order was sent and nothing was converted.' : `Connection failed: ${r.problems.join(' · ')}` });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -134,7 +162,7 @@ export function ConnectForm({ info, fixed, onDone, onCancel }: { info: ConnInfo;
             </label>
             <label className={env === 'production' ? 'env-opt on prod' : 'env-opt prod'}>
               <input type="radio" name="env" checked={prod} disabled={!!fixed} onChange={() => setEnv('production')} /> <b className="neg">PRODUCTION · real money</b>
-              <span className="muted small">Saving only stores keys and creates a paused account. Production trading stays off: it needs LIVE_PRODUCTION_ENABLED on the server and a typed activation (docs/LIVE.md), never this page. Production is {info.productionEnabled ? 'ENABLED' : 'disabled'} on this server.</span>
+              <span className="muted small">Saving stores the keys, creates a paused account and shows your Spot holdings. Nothing is traded or converted. Trading starts only with <b>Start trading</b>, which needs LIVE_PRODUCTION_ENABLED=true on the server and a typed confirmation the first time. Production trading is {info.productionEnabled ? 'ENABLED' : 'switched off'} on this server.</span>
             </label>
           </div>
           {st.configured && <div className="small">Saved {env} credentials: {st.kind}, from the {st.source}. Saving replaces them.</div>}
@@ -172,9 +200,12 @@ export function ConnectForm({ info, fixed, onDone, onCancel }: { info: ConnInfo;
         </fieldset>
       </form>
       {msg && <div className={msg.ok ? 'ok-box small' : 'alert small'} role="status">{msg.text}</div>}
-      {check?.ok && check.balances && (
-        <div className="small">
-          Balances seen: {check.balances.BTC.free + check.balances.BTC.locked} BTC, {check.balances.USDT.free + check.balances.USDT.locked} USDT{check.balances.otherAssets.length ? `, also ${check.balances.otherAssets.join(', ')}` : ''}. {check.warnings.join(' · ')}
+      {check?.ok && check.holdings && (
+        <div className="small" aria-label="Checked holdings">
+          <h3>Spot holdings <span className="muted small">read just now ({env === 'production' ? 'Production' : 'Spot Testnet'}); not saved</span></h3>
+          <HoldingsTable rows={check.holdings} />
+          <AccessLine access={check.access} />
+          {check.warnings.filter((w) => !w.startsWith('connected for viewing')).length > 0 && <div className="muted">{check.warnings.filter((w) => !w.startsWith('connected for viewing')).join(' · ')}</div>}
         </div>
       )}
     </div>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { usePoll } from './api';
 import { ago, btc, DASH, pct, signedUsd, time, usd } from './format';
 import { LiveBtcChart, LiveDoing, LiveFeed, liveColor, LiveWorth } from './live-view';
-import { ConnectForm, ConnInfo, CredStatus, operatorPost, SimulatorBanner, StrategyInfo, StrategyPicker, useConnInfo } from './connect';
+import { AccessLine, ConnectForm, ConnInfo, CredStatus, HoldingRow, HoldingsTable, operatorPost, SimulatorBanner, StrategyInfo, StrategyPicker, TradingAccess, useConnInfo } from './connect';
 
 /* Live execution (docs/LIVE.md): separate from the paper portfolios. Controls (connect, start testnet, pause / resume /
    preflight) are accepted only from this machine. No saved credential ever reaches the browser. */
@@ -15,6 +15,8 @@ type Fill = { symbol: string; side: string; price: number; qty: number; quote_qt
 type Account = {
   id: number; name: string; environment: 'sim' | 'testnet' | 'production'; strategyId: string; scope: string; allowlist: string[]; state: string;
   activatedAt: string | null; pauseReason: string | null; lastCycleAt: string | null; credentials: string; connection: CredStatus | null; productionGate: string | null;
+  holdings: { rows: HoldingRow[] | null; syncedAt: string | null; stale: boolean; staleReason: string | null; error: string | null; errorAt: string | null; access: TradingAccess | null };
+  limits: Record<string, unknown>;
   cycle: null | { at: string; status: string; waitingFor: string | null; notes: string[]; targetShare: number | null; actualShare: number | null; equityUsdt: number | null; asOfDailyClose: string | null; plan: { assets: Asset[]; legs: Leg[]; skipped: { reason: string; symbol?: string }[] } | null };
   now: { assets: (Asset & { qty: number })[]; equityUsdt: number | null; btcShare: number | null };
   performance: { equityUsdt: number | null; netContributionsUsdt: number; tradingPnlUsdt: number | null; timeWeightedReturn: number | null; feesUsdt: number; fills: number };
@@ -28,8 +30,7 @@ type LiveOverview = { productionEnabled: boolean; cycleMs: number; lastTickAt: n
 
 
 export function LiveSection() {
-  const [rev, setRev] = useState(0);
-  const ov = usePoll<LiveOverview>(`/api/live${rev ? `?r=${rev}` : ''}`, 10_000);
+  const ov = usePoll<LiveOverview>('/api/live', 10_000);
   const conn = useConnInfo();
   const [connecting, setConnecting] = useState<null | { fixed?: { environment: 'testnet' | 'production'; name: string; strategyId: string } }>(null);
   const [sel, setSel] = useState<number | null>(null);
@@ -37,7 +38,7 @@ export function LiveSection() {
   const accts = d?.accounts ?? [];
   const a = accts.find((x) => x.id === sel) ?? accts.find((x) => x.state !== 'disabled') ?? accts[0];
   const refresh = () => {
-    setRev((r) => r + 1);
+    ov.reload();
     void conn.reload();
   };
   const freeEnv = (['testnet', 'production'] as const).some((e) => !accts.some((x) => x.environment === e && x.state !== 'disabled'));
@@ -45,8 +46,9 @@ export function LiveSection() {
     <>
       <div className="intro">
         <b>Live execution (real Binance Spot orders).</b> Separate from the paper portfolios above. One strategy per Binance account; deposits are detected from the balance and never counted as
-        profit. Production trading needs two switches on the server: <code>LIVE_PRODUCTION_ENABLED=true</code> and a one-time typed activation (docs/LIVE.md).{' '}
-        <b>Production right now: {d ? (d.productionEnabled ? 'ENABLED on this server' : 'disabled (no real order can be sent)') : DASH}.</b>
+        profit. Connecting only reads your Spot holdings; trading starts only with <b>Start trading</b>. Production orders additionally need{' '}
+        <code>LIVE_PRODUCTION_ENABLED=true</code> on the server and, the first time, a typed confirmation (docs/LIVE.md).{' '}
+        <b>Production trading right now: {d ? (d.productionEnabled ? 'ENABLED on this server' : 'switched off (no real order can be sent)') : DASH}.</b>
       </div>
       <SimulatorBanner info={conn.info} />
       {ov.error && <div className="alert">Live API: {ov.error}</div>}
@@ -67,7 +69,7 @@ export function LiveSection() {
       {d && !accts.length && !connecting && (
         <div className="panel empty-connect">
           <div>
-            <b>No Binance account is connected.</b> Nothing is trading. Connect a Spot Testnet account first; it is saved paused, and trading starts only when you press Start.
+            <b>No Binance account is connected.</b> Nothing is trading. A connection is saved paused and shows your Spot holdings; trading starts only when you press Start trading.
           </div>
           <button className="primary big" onClick={() => setConnecting({})}>Connect Binance</button>
         </div>
@@ -105,73 +107,161 @@ export function LiveSection() {
   );
 }
 
+const ENV_LABEL = { production: 'Production', testnet: 'Spot Testnet', sim: 'Simulator' } as const;
+const TRADING_LABEL: Record<string, string> = { active: 'Trading', paused: 'Paused', 'pause pending': 'Pause pending', disabled: 'Disabled', 'disable pending': 'Disable pending' };
+
+type StartCheck = {
+  available: boolean; blockers: string[]; environment: string; firstStart: boolean; phrase: string | null;
+  strategy: { id: string; tag: string; name: string; kind: string; cadence: string } | null; scope: string; allowlist: string[];
+  limits: { maxExposure: number; dailyLossLimitPct: number; maxSlippageBps: number; maxOrderUsdt: number | null }; lotUsdt: number | null; equityUsdt: number | null;
+  convert: { asset: string; qty: number; valueUsdt: number | null; how: string }[]; untouched: string[];
+  intendedOrders: { purpose: string; side: string; symbol: string; quantity: string; price: string; estNotionalUsdt: number }[]; checkedAt: string;
+};
+
+function connectionLabel(a: Account) {
+  const c = a.connection;
+  if (!c?.configured) return { text: 'Not connected', why: 'no credentials saved', good: false };
+  if (c.conflict) return { text: 'Credential conflict', why: c.conflict, good: false };
+  if (c.error) return { text: 'Not connected', why: c.error, good: false };
+  const h = a.holdings;
+  if (!h.syncedAt) return h.error ? { text: 'Not connected', why: h.error, good: false } : { text: 'Connecting', why: 'first read pending', good: false };
+  if (h.error && h.errorAt && h.errorAt > h.syncedAt) return { text: 'Connected · read failing', why: h.error, good: false };
+  return { text: 'Connected', why: '', good: true };
+}
+
 function ConnectionCard({ a, info, onChanged, onReplace }: { a: Account; info: ConnInfo | null; onChanged: () => void; onReplace: () => void }) {
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<null | string>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  const [startCheck, setStartCheck] = useState<StartCheck | null>(null);
+  const [phrase, setPhrase] = useState('');
   if (a.environment === 'sim') return null;
   const c = a.connection;
-  const pf = a.preflight;
-  const ledger = (asset: string) => a.now.assets.find((x) => x.asset === asset)?.qty ?? 0;
-  const synced = !!a.lastCycleAt;
-  const bal = (asset: 'BTC' | 'USDT') => (synced ? ledger(asset) : pf?.balances ? pf.balances[asset].free + pf.balances[asset].locked : null);
   const strat = a.strategy;
-  const choose = async () => {
-    if (!info || !picking || busy) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      await operatorPost(info, `/api/live/connection/${a.id}/strategy`, { strategyId: picking });
-      setPicking(null);
-      onChanged();
-    } catch (e) {
-      setMsg((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const connStatus = !c?.configured ? 'no credentials' : c.conflict ? 'conflict' : c.error ? 'not usable' : a.cycle?.status === 'ERROR' ? 'error' : pf && !pf.ok ? 'check failed' : synced || pf?.ok ? 'connected' : 'saved';
-  const start = async () => {
+  const conn = connectionLabel(a);
+  const h = a.holdings;
+  const trading = TRADING_LABEL[a.state] ?? a.state;
+  const canStop = a.state === 'active' || a.state === 'pause pending';
+  const run = async (what: string, fn: () => Promise<void>) => {
     if (!info || busy) return;
-    setBusy(true);
+    setBusy(what);
     setMsg(null);
     try {
-      await operatorPost(info, `/api/live/connection/${a.id}/start`, {});
-      onChanged();
+      await fn();
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg({ ok: false, text: (e as Error).message });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+  const choose = () => run('strategy', async () => {
+    await operatorPost(info!, `/api/live/connection/${a.id}/strategy`, { strategyId: picking });
+    setPicking(null);
+    setStartCheck(null);
+    onChanged();
+  });
+  const refresh = () => run('refresh', async () => {
+    const r = await operatorPost<{ ok: boolean; error?: string }>(info!, `/api/live/connection/${a.id}/refresh`, {});
+    setMsg(r.ok ? { ok: true, text: 'Balances refreshed (read-only account read).' } : { ok: false, text: `Refresh failed: ${r.error}` });
+    onChanged();
+  });
+  const openStart = () => run('check', async () => {
+    setPhrase('');
+    const r = await fetch(`/api/live/connection/${a.id}/start-check`, { cache: 'no-store' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.message ?? `HTTP ${r.status}`);
+    setStartCheck(j);
+    onChanged(); // the check re-read the holdings
+  });
+  const confirmStart = () => run('start', async () => {
+    await operatorPost(info!, `/api/live/connection/${a.id}/start`, startCheck?.phrase ? { confirm: phrase } : {});
+    setStartCheck(null);
+    setMsg({ ok: true, text: 'Trading started. The scheduler acts at its next cycle.' });
+    onChanged();
+  });
+  const stop = () => run('stop', async () => {
+    const r = await operatorPost<{ state: string }>(info!, `/api/live/connection/${a.id}/stop`, {});
+    setMsg(r.state === 'paused'
+      ? { ok: true, text: 'Paused: no new order can be dispatched. Holdings are untouched; earlier orders keep being reconciled.' }
+      : { ok: false, text: 'Pause pending: an order dispatch granted before Stop may still reach Binance. It is reconciled, then the state becomes Paused.' });
+    onChanged();
+  });
   return (
     <div className="panel conn-card" aria-label="Binance connection">
+      <div className="panel-head">
+        <h2 className="conn-state" data-testid="conn-state">
+          <span className={a.environment === 'production' ? 'neg' : ''}>{ENV_LABEL[a.environment]}</span> · <span className={conn.good ? 'pos' : 'neg'}>{conn.text}</span> ·{' '}
+          <span className={`status s-${a.state}`}>{trading}</span>
+        </h2>
+        <span className="muted small">{a.name} · {c?.configured ? `${c.kind} key from the ${c.source === 'env-file' ? 'backend .env' : c.source}` : 'no key saved'}{conn.why ? ` · ${conn.why}` : ''}</span>
+      </div>
       <div className="conn-grid">
-        <div><div className="kpi-label">Environment</div><div className={a.environment === 'production' ? 'kpi-value neg' : 'kpi-value'}>{a.environment === 'production' ? 'PRODUCTION' : 'Spot Testnet'}</div></div>
-        <div><div className="kpi-label">Connection</div><div className="kpi-value"><span className={connStatus === 'connected' ? 'pos' : connStatus === 'saved' ? '' : 'neg'}>{connStatus}</span></div><div className="kpi-sub">{c?.configured ? `${c.kind} · ${c.source === 'env-file' ? 'backend .env' : c.source}` : 'none saved'}{pf ? ` · checked ${time(pf.at)}` : ''}</div></div>
-        <div><div className="kpi-label">Strategy</div><div className="kpi-value">{strat ? `${strat.tag}` : a.strategyId} {strat && <span className={`verdict v-${strat.verdict}`} title={strat.verdictNote}>{strat.verdict}</span>}</div><div className="kpi-sub">{strat?.name.replace(new RegExp(`^${strat.tag} `), '')}</div></div>
-        <div><div className="kpi-label">BTC</div><div className="kpi-value">{bal('BTC') === null ? DASH : +bal('BTC')!.toFixed(8)}</div></div>
-        <div><div className="kpi-label">USDT</div><div className="kpi-value">{bal('USDT') === null ? DASH : +bal('USDT')!.toFixed(8)}</div><div className="kpi-sub">{synced ? 'reconciled ledger' : 'from the connection check'}</div></div>
-        <div><div className="kpi-label">Last sync</div><div className="kpi-value">{a.lastCycleAt ? ago(Date.now() - Date.parse(a.lastCycleAt)) : 'not yet'}</div><div className="kpi-sub">{a.lastCycleAt ? time(a.lastCycleAt) : a.environment === 'production' ? 'production is not read while disabled' : ''}</div></div>
-        <div><div className="kpi-label">Trading</div><div className="kpi-value"><span className={`status s-${a.state}`}>{a.state}</span></div><div className="kpi-sub">{a.state === 'paused' ? a.activatedAt ? 'paused' : 'not started' : a.state === 'active' ? 'orders are sent by the scheduler' : ''}</div></div>
+        <div><div className="kpi-label">Strategy</div><div className="kpi-value">{strat ? strat.tag : a.strategyId} {strat && <span className={`verdict v-${strat.verdict}`} title={strat.verdictNote}>{strat.verdict}</span>}</div><div className="kpi-sub">{strat?.name.replace(new RegExp(`^${strat.tag} `), '')}</div></div>
+        <div><div className="kpi-label">Trading</div><div className="kpi-value">{trading}</div><div className="kpi-sub">{a.state === 'paused' ? a.activatedAt ? 'stopped; Start trading resumes it' : 'never started' : a.state === 'active' ? 'the scheduler may send orders' : a.state === 'pause pending' ? 'waiting for an earlier dispatch to resolve' : ''}</div></div>
+        <div><div className="kpi-label">Last successful sync</div><div className="kpi-value" data-testid="synced-at">{h.syncedAt ? ago(Date.now() - Date.parse(h.syncedAt)) : 'never'}</div><div className="kpi-sub">{h.syncedAt ? time(h.syncedAt) : ''}</div></div>
+        <div><div className="kpi-label">Data</div><div className="kpi-value">{h.stale ? <span className="neg" data-testid="stale">stale</span> : <span className="pos" data-testid="fresh">current</span>}</div><div className="kpi-sub">{h.staleReason ?? 'read by the scheduler every cycle'}</div></div>
       </div>
       {c?.conflict && <div className="alert small">{c.conflict}</div>}
+
+      <div className="holdings-head">
+        <h3>Spot holdings <span className="muted small">this Binance account's Spot wallet: every nonzero balance, plus BTC and USDT. Funding, Earn, Margin and Futures wallets are not included.</span></h3>
+        <button onClick={refresh} disabled={!info || !!busy}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh balances'}</button>
+      </div>
+      <HoldingsTable rows={h.rows} />
+      {h.stale && h.staleReason && <div className="small neg">Stale: {h.staleReason}</div>}
+      <AccessLine access={h.access} />
+
       {picking !== null && info && (
         <div className="connect" style={{ maxWidth: 'none' }}>
-          <StrategyPicker strategies={info.strategies} value={picking} onChange={setPicking} disabled={busy} />
-          <div className="small muted">Selecting a strategy leaves the account paused; trading starts only with Start. Open H4 lots of a previous ladder are released (their BTC stays and the new strategy manages it).</div>
-          <div className="actions"><button className="primary" disabled={busy || picking === a.strategyId && a.state === 'paused'} onClick={choose}>Use this strategy (paused)</button></div>
+          <StrategyPicker strategies={info.strategies} value={picking} onChange={setPicking} disabled={!!busy} />
+          <div className="small muted">Selecting a strategy keeps the account paused; nothing is traded or converted. Trading starts only with Start trading. Open H4 lots of a previous ladder are released (their BTC stays and the new strategy manages it).</div>
+          <div className="actions"><button className="primary" disabled={!!busy || picking === a.strategyId && a.state === 'paused'} onClick={choose}>Use this strategy (paused)</button></div>
         </div>
       )}
+
+      {startCheck && (
+        <div className={startCheck.available ? 'confirm-box' : 'alert'} aria-label="Start trading check">
+          {!startCheck.available ? (
+            <>
+              <b>Start trading is unavailable</b> (checked {time(startCheck.checkedAt)}). Holdings stay visible; nothing was sent.
+              <ul>{startCheck.blockers.map((b, i) => <li key={i}>{b}</li>)}</ul>
+              <button onClick={() => setStartCheck(null)}>Close</button>
+            </>
+          ) : (
+            <>
+              <b>Start {ENV_LABEL[a.environment]} trading?</b>{' '}
+              <span className="small muted">Checked {time(startCheck.checkedAt)}: credentials, key permissions{a.environment === 'production' ? ', LIVE_PRODUCTION_ENABLED' : ''} and account state.</span>
+              <table className="data small">
+                <tbody>
+                  <tr><td>Strategy</td><td><b>{startCheck.strategy?.tag}</b> · {startCheck.strategy?.name} · decides {startCheck.strategy?.cadence}</td></tr>
+                  <tr><td>Capital managed</td><td>{startCheck.scope === 'dedicated' ? 'the whole Spot account' : `only ${startCheck.allowlist.join(', ')}`}{startCheck.equityUsdt !== null ? ` · ≈ ${usd(startCheck.equityUsdt)} USDT of priced holdings` : ''}</td></tr>
+                  <tr><td>Limits</td><td>BTC at most {pct(startCheck.limits.maxExposure, 0)} of managed equity · buys blocked after a {startCheck.limits.dailyLossLimitPct} % daily loss · limit price within {startCheck.limits.maxSlippageBps} bps{startCheck.limits.maxOrderUsdt !== null ? ` · at most ${startCheck.limits.maxOrderUsdt} USDT per order` : ' · no per-order cap'}{startCheck.lotUsdt !== null ? ` · ${startCheck.lotUsdt} USDT per lot` : ''}</td></tr>
+                  <tr><td>May convert</td><td data-testid="convert-list">{startCheck.convert.length ? startCheck.convert.map((x) => `${x.asset} ${+x.qty.toFixed(8)} (≈ ${usd(x.valueUsdt)} USDT): ${x.how}`).join(' · ') : 'nothing: no existing asset will be converted'}</td></tr>
+                  <tr><td>Left as is</td><td>{startCheck.untouched.length ? startCheck.untouched.join(' · ') : DASH}</td></tr>
+                  <tr><td>Orders right now</td><td>{startCheck.intendedOrders.length ? startCheck.intendedOrders.map((o) => `${o.purpose}: ${o.side} ${o.quantity} ${o.symbol} @ ${o.price} (≈ ${usd(o.estNotionalUsdt)} USDT)`).join(' · ') : 'none planned at this moment; the strategy decides at its next close'}</td></tr>
+                </tbody>
+              </table>
+              {startCheck.phrase && (
+                <label className="field">Type <code>{startCheck.phrase}</code> to confirm the first production start
+                  <input name="activation-phrase" value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" spellCheck={false} />
+                </label>
+              )}
+              <div className="actions">
+                <button className="primary" disabled={!!busy || (startCheck.phrase !== null && phrase !== startCheck.phrase)} onClick={confirmStart}>{busy === 'start' ? 'Starting…' : 'Confirm: start trading'}</button>
+                <button onClick={() => setStartCheck(null)}>Cancel</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="actions">
-        {a.environment === 'testnet' && a.state === 'paused' && (
-          <button className="primary" disabled={busy || !info || !c?.configured} onClick={start}>{busy ? 'Starting…' : 'Start Testnet trading'}</button>
-        )}
-        {a.environment === 'production' && <span className="small muted">Production is started only on the server (LIVE_PRODUCTION_ENABLED + typed activation, docs/LIVE.md). </span>}
-        <button disabled={!info} onClick={onReplace}>Replace credentials</button>
-        <button disabled={!info} onClick={() => setPicking(picking === null ? a.strategyId : null)}>{picking === null ? 'Change strategy' : 'Cancel strategy change'}</button>
-        {msg && <span className="neg small"> {msg}</span>}
+        {a.state === 'paused' && !startCheck && <button className="primary" disabled={!info || !!busy} onClick={openStart}>{busy === 'check' ? 'Checking…' : 'Start trading'}</button>}
+        {canStop && <button className="danger" disabled={!info || !!busy} onClick={stop}>{busy === 'stop' ? 'Stopping…' : 'Stop trading'}</button>}
+        <button disabled={!info || !!busy} onClick={onReplace}>Replace credentials</button>
+        <button disabled={!info || !!busy} onClick={() => setPicking(picking === null ? a.strategyId : null)}>{picking === null ? 'Change strategy' : 'Cancel strategy change'}</button>
       </div>
+      {msg && <div className={msg.ok ? 'ok-box small' : 'alert small'} role="status">{msg.text}</div>}
     </div>
   );
 }
@@ -180,7 +270,7 @@ function LiveAccountView({ a }: { a: Account }) {
   const c = a.cycle;
   const pending = a.state.endsWith(' pending');
   const [busy, setBusy] = useState<string | null>(null);
-  const act = async (what: 'pause' | 'resume' | 'preflight') => {
+  const act = async (what: 'preflight') => {
     setBusy(what);
     try {
       const r = await fetch(`/api/live/${a.id}/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: 'paused from the dashboard' }) });
@@ -206,12 +296,7 @@ function LiveAccountView({ a }: { a: Account }) {
           Keys: {a.credentials}. {a.productionGate ?? ''} Activated: {a.activatedAt ? time(a.activatedAt) : 'never'}. Last cycle: {a.lastCycleAt ? ago(Date.now() - Date.parse(a.lastCycleAt)) : 'never'}.
           {pending && <b> A previously granted order can still dispatch. Check the outstanding order below. </b>}
           {a.pauseReason && <b> {a.state === 'pause pending' ? 'Pause pending' : 'Pause reason'}: {a.pauseReason}.</b>}{' '}
-          {a.environment !== 'sim' && (
-            <>
-              {a.state === 'active' && <button onClick={() => act('pause')}>Pause</button>}
-              {a.state === 'paused' && <button onClick={() => act('resume')}>Resume</button>} <button onClick={() => act('preflight')}>Run read-only preflight</button>
-            </>
-          )}
+          {a.environment !== 'sim' && <button onClick={() => act('preflight')}>Run read-only preflight</button>}
           {busy && (!busy.startsWith('Pause pending') || pending || a.state === 'active') && <span> {busy}</span>}
         </div>
         {a.preflight && (

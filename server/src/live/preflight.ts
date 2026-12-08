@@ -6,6 +6,7 @@ import { latestDailyCloseBar, liveLookbackHours, standingTarget } from './alloca
 import { AccountInfo, ExchangeRejected, SpotExchange } from './exchange';
 import { DEFAULT_LIMITS, LiveAccountRow, LiveEngine } from './live-engine';
 import { planAllocation } from './live-planner';
+import { readAccount, recordHoldings, TradingAccess } from './holdings';
 
 /**
  * Read-only preflight: what the bot would see and do right now, without sending anything. Shows the account,
@@ -17,6 +18,9 @@ export async function preflight(pool: Pool, ex: SpotExchange, a: LiveAccountRow)
   const chk = await connectionCheck(ex, a.environment);
   const { problems, warnings } = chk;
   Object.assign(out, chk.report);
+  out.access = chk.access;
+  // The account was read anyway: keep the dashboard's holdings current (read-only data, no extra request).
+  if (chk.account && chk.access) await recordHoldings(pool, a.id, chk.account, chk.access);
   if (!chk.account) {
     out.problems = problems;
     out.warnings = warnings;
@@ -65,14 +69,22 @@ const AUTH_CODES = new Set([-2014, -2015, -1022, -2008]);
 
 /**
  * Signed, read-only connection check shared by the preflight and the dashboard's "Test connection" / "Save":
- * server time, account (permissions, fees, balances) and, on production, the API key's restrictions. Sends no order and
- * writes nothing. Problems block saving; warnings do not. A zero balance is fine.
+ * server time, account (balances, permissions, fees) and, on production, the API key's restrictions. Sends no order and
+ * writes nothing.
+ *
+ * A successful signed GET /api/v3/account IS a valid connection, whatever the account's permission labels say (Binance
+ * reports permission groups such as "TRD_GRP_072", not "SPOT") and whether or not the key can trade: a read-only key
+ * connects and shows holdings. What trading needs (canTrade, the key's "Enable Spot & Margin Trading", the production
+ * gate and activation) is reported separately in `access` and checked only when trading is started.
+ * The one key property that blocks saving is the ability to withdraw: the bot never needs it, so such a key is not
+ * stored. A zero balance is fine.
  */
 export async function connectionCheck(ex: SpotExchange, environment: string) {
   const problems: string[] = [];
   const warnings: string[] = [];
   const report: Record<string, unknown> = { hasCredentials: ex.hasCredentials };
   let account: AccountInfo | null = null;
+  let access: TradingAccess | null = null;
   try {
     const t = await ex.serverTime();
     report.serverTime = new Date(t).toISOString();
@@ -80,30 +92,26 @@ export async function connectionCheck(ex: SpotExchange, environment: string) {
     if (Math.abs(t - Date.now()) > 1000) warnings.push(`local clock differs from Binance by ${Math.round(t - Date.now())} ms (signed requests correct for it)`);
   } catch (e) {
     problems.push(`Binance not reachable: ${(e as Error).message}`);
-    return { ok: false, problems, warnings, report, account };
+    return { ok: false, problems, warnings, report, account, access };
   }
   if (!ex.hasCredentials) {
     problems.push(`no API credentials configured for ${environment}`);
-    return { ok: false, problems, warnings, report, account };
+    return { ok: false, problems, warnings, report, account, access };
   }
   try {
-    account = await ex.account();
+    const r = await readAccount(ex, environment);
+    account = r.account;
+    access = r.access;
     report.permissions = { canTrade: account.canTrade, canWithdraw: account.canWithdraw, canDeposit: account.canDeposit, accountType: account.accountType, permissions: account.permissions, takerFee: account.takerCommission, makerFee: account.makerCommission };
-    if (!account.canTrade) problems.push('account cannot trade (canTrade=false)');
-    if (!account.permissions.includes('SPOT')) problems.push('account has no SPOT permission');
-    const r = await ex.apiRestrictions().catch((e) => ({ error: (e as Error).message }));
-    report.apiKeyRestrictions = r;
-    if (r && 'enableWithdrawals' in r) {
-      if (r.enableWithdrawals) problems.push('API key can WITHDRAW: create a key with withdrawals disabled (the bot never needs them)');
-      if (!r.enableSpotAndMarginTrading) problems.push('API key cannot trade spot (enable "Spot & Margin Trading")');
-      if (!r.ipRestrict) warnings.push("API key is not restricted to this server's IP address (recommended)");
-      if (r.enableFutures || r.enableMargin) warnings.push('API key also has futures/margin permissions the bot does not use');
-    } else if (environment === 'production') {
-      warnings.push('could not read API key restrictions');
-    }
+    report.apiKeyRestrictions = r.restrictions;
+    const k = r.restrictions && !('error' in r.restrictions) ? r.restrictions : null;
+    if (k?.enableWithdrawals) problems.push('API key can WITHDRAW: create a key with withdrawals disabled (the bot never needs them); it is not saved');
+    if (k && !k.ipRestrict) warnings.push("API key is not restricted to this server's IP address (recommended)");
+    if (k && (k.enableFutures || k.enableMargin)) warnings.push('API key also has futures/margin permissions the bot does not use');
+    if (access.reasons.length) warnings.push(`connected for viewing; trading cannot start yet: ${access.reasons.join('; ')}`);
   } catch (e) {
     const code = e instanceof ExchangeRejected ? e.code : undefined;
     problems.push(code !== undefined && AUTH_CODES.has(code) ? `Binance rejected these credentials (${code}: ${(e as Error).message})` : (e as Error).message);
   }
-  return { ok: problems.length === 0, problems, warnings, report, account };
+  return { ok: problems.length === 0, problems, warnings, report, account, access };
 }
